@@ -1,0 +1,53 @@
+appId: com.pulsedesk.app
+productName: PulseDesk
+copyright: Copyright © 2026 Brackley Dev
+compression: normal
+directories:
+  output: release
+  buildResources: assets
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - assets/**/*
+  - package.json
+  - "!node_modules/lucide-react/**/*"
+  - "!node_modules/sql.js/dist/*.zip"
+  - "!node_modules/sql.js/dist/*debug*"
+  - "!node_modules/sql.js/dist/sql-asm*"
+  - "!node_modules/sql.js/dist/*browser*"
+  - "!node_modules/sql.js/dist/*inline*"
+  - "!node_modules/sql.js/dist/worker*"
+
+extraResources:
+  - from: assets
+    to: assets
+
+asar: true
+
+win:
+  icon: assets/icon.ico
+  artifactName: PulseDesk-${version}-${arch}.${ext}
+  target:
+    - target: portable
+      arch:
+        - x64
+    - target: nsis
+      arch:
+        - x64
+
+portable:
+  artifactName: PulseDesk.exe
+  requestExecutionLevel: user
+
+nsis:
+  artifactName: PulseDesk-Setup.exe
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: PulseDesk
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico

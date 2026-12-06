@@ -1,0 +1,91 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --font-heading: "Plus Jakarta Sans", "Segoe UI Variable Display", "Segoe UI", ui-rounded, system-ui, sans-serif;
+  --font-body: "Nunito Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+
+  /* Daylight Fluent Light Mode */
+  --pd-canvas: #f4f6fa;
+  --pd-surface: #ffffff;
+  --pd-surface-subtle: #f8fafc;
+  --pd-surface-hover: #f1f5f9;
+  --pd-border: #e2e8f0;
+  --pd-border-strong: #cbd5e1;
+  --pd-text: #0f172a;
+  --pd-text-secondary: #475569;
+  --pd-text-muted: #64748b;
+
+  --pd-accent: #0284c7;
+  --pd-accent-hover: #0369a1;
+  --pd-accent-soft: rgba(2, 132, 199, 0.1);
+  --pd-accent-border: rgba(2, 132, 199, 0.35);
+  --pd-accent-fg: #ffffff;
+
+  --pd-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --pd-shadow-float: 0 20px 45px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.08);
+  color-scheme: light;
+}
+
+.dark {
+  /* Pure Neutral Carbon Teal Dark Mode (zero emerald surface tint) */
+  --pd-canvas: #09090b;
+  --pd-surface: #111114;
+  --pd-surface-subtle: #18181b;
+  --pd-surface-hover: #222226;
+  --pd-border: #27272a;
+  --pd-border-strong: #3f3f46;
+  --pd-text: #f4f4f5;
+  --pd-text-secondary: #a1a1aa;
+  --pd-text-muted: #71717a;
+
+  --pd-accent: #14b8a6;
+  --pd-accent-hover: #0d9488;
+  --pd-accent-soft: rgba(20, 184, 166, 0.12);
+  --pd-accent-border: rgba(20, 184, 166, 0.4);
+  --pd-accent-fg: #09090b;
+
+  --pd-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --pd-shadow-float: 0 24px 60px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    background-color: var(--pd-canvas);
+    color: var(--pd-text);
+    font-family: var(--font-body);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-heading {
+    font-family: var(--font-heading);
+  }
+}
+
+.tabular-nums,
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--pd-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--pd-border);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--pd-border-strong);
+}
