@@ -143,4 +143,25 @@ describe('PulseDeskDB', () => {
     });
     expect(cleared.customColor).toBeNull();
   });
+
+  it('persists and updates the client field on work objects', () => {
+    const created = db.createObject({
+      type: 'Ticket',
+      title: 'INC221939 - Issues with W70B',
+      client: 'Pride Mobility',
+    });
+    expect(created.client).toBe('Pride Mobility');
+
+    const updated = db.updateObject({
+      id: created.id,
+      client: 'Acme Corp',
+    });
+    expect(updated.client).toBe('Acme Corp');
+
+    const withoutClient = db.createObject({
+      type: 'Ticket',
+      title: 'Internal Ticket',
+    });
+    expect(withoutClient.client).toBe('');
+  });
 });

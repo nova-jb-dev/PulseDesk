@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   viewMode: 'grid',
 };
 
-const CURRENT_SCHEMA_VERSION = 2;
+const CURRENT_SCHEMA_VERSION = 3;
 
 export interface PulseDeskDBOptions {
   dbPath: string;
@@ -127,6 +127,15 @@ export class PulseDeskDB {
       if (!hasCustomColor) {
         db.run(`ALTER TABLE work_objects ADD COLUMN custom_color TEXT;`);
       }
+      db.run(`PRAGMA user_version = 2;`);
+    }
+
+    if (currentVersion < 3) {
+      const cols = this.queryAll(`PRAGMA table_info(work_objects);`);
+      const hasClient = cols.some((c) => String(c.name) === 'client');
+      if (!hasClient) {
+        db.run(`ALTER TABLE work_objects ADD COLUMN client TEXT NOT NULL DEFAULT '';`);
+      }
       db.run(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION};`);
     }
   }
@@ -157,6 +166,7 @@ export class PulseDeskDB {
       id: String(row.id),
       type: String(row.type),
       title: String(row.title),
+      client: String(row.client ?? ''),
       description: String(row.description ?? ''),
       status: String(row.status) as ObjectStatus,
       customColor: row.custom_color != null ? String(row.custom_color) : null,
@@ -238,14 +248,15 @@ export class PulseDeskDB {
 
     db.run(
       `INSERT INTO work_objects (
-        id, type, title, description, status, custom_color, last_action_at,
+        id, type, title, client, description, status, custom_color, last_action_at,
         next_action_due, snoozed_until, watchdog_minutes,
         due_notified_for, untouched_notified_for, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, ?, ?)`,
       [
         id,
         input.type.trim() || 'Ticket',
         input.title.trim(),
+        (input.client ?? '').trim(),
         (input.description ?? '').trim(),
         status,
         customColor,
@@ -288,6 +299,8 @@ export class PulseDeskDB {
     const nextType = input.type !== undefined ? input.type.trim() : existing.type;
     const nextTitle =
       input.title !== undefined ? input.title.trim() : existing.title;
+    const nextClient =
+      input.client !== undefined ? input.client.trim() : existing.client;
     const nextDesc =
       input.description !== undefined
         ? input.description.trim()
@@ -319,6 +332,7 @@ export class PulseDeskDB {
       `UPDATE work_objects SET
         type = ?,
         title = ?,
+        client = ?,
         description = ?,
         status = ?,
         custom_color = ?,
@@ -331,6 +345,7 @@ export class PulseDeskDB {
       [
         nextType,
         nextTitle,
+        nextClient,
         nextDesc,
         nextStatus,
         nextCustomColor,

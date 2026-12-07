@@ -18,6 +18,7 @@ import {
 interface NewObjectModalProps {
   open: boolean;
   knownTypes: string[];
+  knownClients: string[];
   typeColors: Record<string, string>;
   onClose: () => void;
   onCreate: (input: CreateObjectInput) => Promise<void>;
@@ -26,6 +27,7 @@ interface NewObjectModalProps {
 export function NewObjectModal({
   open,
   knownTypes,
+  knownClients,
   typeColors,
   onClose,
   onCreate,
@@ -34,6 +36,7 @@ export function NewObjectModal({
   const [customTypeName, setCustomTypeName] = useState('');
   const [customColor, setCustomColor] = useState<string | null>(null);
   const [title, setTitle] = useState('');
+  const [client, setClient] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<ObjectStatus>('Active');
   const [presetKey, setPresetKey] = useState<TimerPresetKey>('1h');
@@ -56,6 +59,7 @@ export function NewObjectModal({
     setCustomTypeName('');
     setCustomColor(null);
     setTitle('');
+    setClient('');
     setDescription('');
     setStatus('Active');
     setPresetKey('1h');
@@ -113,6 +117,7 @@ export function NewObjectModal({
       await onCreate({
         type: effectiveType,
         title: title.trim(),
+        client: client.trim(),
         description: description.trim(),
         status,
         customColor,
@@ -297,6 +302,30 @@ export function NewObjectModal({
               placeholder="e.g. Ticket #223604 — SharePoint permissions audit for HR"
               className="w-full rounded-2xl border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-3.5 py-2.5 text-sm text-[var(--pd-text)] placeholder:text-[var(--pd-text-muted)] focus:border-[var(--pd-accent)] focus:outline-none"
             />
+          </div>
+
+          {/* Client */}
+          <div>
+            <label
+              htmlFor="new-object-client"
+              className="mb-1.5 block text-xs font-semibold text-[var(--pd-text-secondary)]"
+            >
+              Client
+            </label>
+            <input
+              id="new-object-client"
+              type="text"
+              list="new-object-client-list"
+              value={client}
+              onChange={(e) => setClient(e.target.value)}
+              placeholder="e.g. Pride Mobility"
+              className="w-full rounded-2xl border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-3.5 py-2.5 text-sm text-[var(--pd-text)] placeholder:text-[var(--pd-text-muted)] focus:border-[var(--pd-accent)] focus:outline-none"
+            />
+            <datalist id="new-object-client-list">
+              {knownClients.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
           </div>
 
           {/* Brief Description */}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addMinutesIso,
   formatActionLogForCopy,
+  formatActionTrailForCopy,
   formatCopyDateTime,
   formatDurationMs,
   formatHumanInterval,
@@ -49,5 +50,43 @@ describe('time utilities', () => {
       nextActionDue: null,
     });
     expect(withoutDue).toContain('[Next action due: None]');
+  });
+
+  it('formats an entire action audit trail into plain text for export', () => {
+    const createdAt = '2026-12-07T09:25:00.000Z';
+    const ts1 = '2026-12-07T17:05:00.000Z';
+    const due1 = '2026-12-07T18:05:00.000Z';
+    const ts2 = '2026-12-07T11:50:00.000Z';
+
+    const formatted = formatActionTrailForCopy(
+      {
+        type: 'Ticket',
+        title: 'Ticket 222125',
+        status: 'Waiting',
+        createdAt,
+      },
+      [
+        {
+          actionType: 'Emailed Customer',
+          summary: 'Chased',
+          timestamp: ts1,
+          nextActionDue: due1,
+        },
+        {
+          actionType: 'Private Note',
+          summary: '',
+          timestamp: ts2,
+          nextActionDue: null,
+        },
+      ]
+    );
+
+    expect(formatted).toBe(
+      [
+        `[Ticket] Ticket 222125 (Waiting)\nCreated: ${formatCopyDateTime(createdAt)}\nActions: 2`,
+        `[Emailed Customer] ${formatCopyDateTime(ts1)}\nChased\n[Next action due: ${formatCopyDateTime(due1)}]`,
+        `[Private Note] ${formatCopyDateTime(ts2)}\nPrivate Note\n[Next action due: None]`,
+      ].join('\n\n---\n\n')
+    );
   });
 });

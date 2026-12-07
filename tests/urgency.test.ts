@@ -7,6 +7,7 @@ function makeObject(overrides: Partial<WorkObject> = {}): WorkObject {
     id: 'obj-1',
     type: 'Ticket',
     title: 'Ticket #223432',
+    client: '',
     description: 'Outlook sync failure',
     status: 'Active',
     customColor: null,

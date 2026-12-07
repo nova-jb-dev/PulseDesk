@@ -190,6 +190,14 @@ export default function App() {
     return Array.from(types);
   }, [objects, settings.typeColors]);
 
+  const knownClients = useMemo(() => {
+    const clients = new Set<string>();
+    for (const o of objects) {
+      if (o.client.trim()) clients.add(o.client.trim());
+    }
+    return Array.from(clients).sort((a, b) => a.localeCompare(b));
+  }, [objects]);
+
   const alertMap = useMemo(() => {
     const map = new Map<string, OverdueAlert>();
     for (const alert of alerts) {
@@ -224,6 +232,7 @@ export default function App() {
       if (!q) return true;
       return (
         obj.title.toLowerCase().includes(q) ||
+        obj.client.toLowerCase().includes(q) ||
         obj.type.toLowerCase().includes(q) ||
         obj.description.toLowerCase().includes(q)
       );
@@ -596,7 +605,7 @@ export default function App() {
                     if (settingsOpen) setSettingsOpen(false);
                     setSearchQuery(e.target.value);
                   }}
-                  placeholder="Search tickets, projects, leads..."
+                  placeholder="Search title, client, type, description..."
                   className="w-full rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] py-1.5 pl-9 pr-8 text-xs text-[var(--pd-text)] placeholder:text-[var(--pd-text-muted)] focus:border-[var(--pd-accent)] focus:outline-none"
                 />
                 <kbd className="font-mono-num pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface)] px-1.5 py-0.2 text-[10px] text-[var(--pd-text-muted)]">
@@ -914,6 +923,7 @@ export default function App() {
         logs={drawerLogs}
         alert={drawerObject ? alertMap.get(drawerObject.id) : undefined}
         knownTypes={knownTypes}
+        knownClients={knownClients}
         typeColors={settings.typeColors}
         nowMs={nowMs}
         defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
@@ -934,6 +944,7 @@ export default function App() {
       <NewObjectModal
         open={newModalOpen}
         knownTypes={knownTypes}
+        knownClients={knownClients}
         typeColors={settings.typeColors}
         onClose={() => setNewModalOpen(false)}
         onCreate={handleCreateObject}

@@ -84,6 +84,12 @@ export function formatCopyDateTime(iso: string): string {
   });
 }
 
+function formatNextActionDueLine(nextActionDue: string | null): string {
+  return nextActionDue
+    ? `[Next action due: ${formatCopyDateTime(nextActionDue)}]`
+    : '[Next action due: None]';
+}
+
 export function formatActionLogForCopy(
   objectTitle: string,
   log: {
@@ -96,9 +102,41 @@ export function formatActionLogForCopy(
   const header = `[${log.actionType}] ${objectTitle}`;
   const when = formatCopyDateTime(log.timestamp);
   const summary = log.summary.trim() || log.actionType;
-  const nextDue = log.nextActionDue
-    ? `[Next action due: ${formatCopyDateTime(log.nextActionDue)}]`
-    : '[Next action due: None]';
+  const nextDue = formatNextActionDueLine(log.nextActionDue);
 
   return `${header}\n${when}\n${summary}\n${nextDue}`;
+}
+
+export function formatActionTrailForCopy(
+  object: {
+    type: string;
+    title: string;
+    status: string;
+    createdAt: string;
+  },
+  logs: Array<{
+    actionType: string;
+    summary: string;
+    timestamp: string;
+    nextActionDue: string | null;
+  }>
+): string {
+  const header = [
+    `[${object.type}] ${object.title} (${object.status})`,
+    `Created: ${formatCopyDateTime(object.createdAt)}`,
+    `Actions: ${logs.length}`,
+  ].join('\n');
+
+  if (logs.length === 0) {
+    return header;
+  }
+
+  const entries = logs.map((log) => {
+    const when = formatCopyDateTime(log.timestamp);
+    const summary = log.summary.trim() || log.actionType;
+    const nextDue = formatNextActionDueLine(log.nextActionDue);
+    return `[${log.actionType}] ${when}\n${summary}\n${nextDue}`;
+  });
+
+  return `${header}\n\n---\n\n${entries.join('\n\n---\n\n')}`;
 }

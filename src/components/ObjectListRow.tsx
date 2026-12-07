@@ -1,5 +1,6 @@
 import {
   AlarmClock,
+  Building2,
   CheckCircle2,
   Clock,
   PauseCircle,
@@ -127,6 +128,12 @@ export function ObjectListRow({
           >
             {object.status}
           </span>
+          {object.client && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--pd-text-secondary)]">
+              <Building2 className="h-3 w-3 text-[var(--pd-text-muted)]" />
+              {object.client}
+            </span>
+          )}
           <h3 className="font-heading truncate text-sm font-semibold text-[var(--pd-text)]">
             {object.title}
           </h3>

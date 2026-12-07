@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlarmClock,
+  Building2,
   Check,
   CheckCircle2,
   Clock,
@@ -25,16 +26,33 @@ import {
 } from '../types';
 import {
   formatActionLogForCopy,
+  formatActionTrailForCopy,
   formatClockTime,
   formatDurationMs,
   formatTimestampLabel,
 } from '../utils/time';
+
+async function copyTextToClipboard(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textarea);
+  }
+}
 
 interface ObjectDrawerProps {
   object: WorkObject | null;
   logs: ActionLog[];
   alert?: OverdueAlert;
   knownTypes: string[];
+  knownClients: string[];
   typeColors: Record<string, string>;
   nowMs: number;
   defaultWatchdogMinutes: number;
@@ -51,6 +69,7 @@ export function ObjectDrawer({
   logs,
   alert,
   knownTypes,
+  knownClients,
   typeColors,
   nowMs,
   defaultWatchdogMinutes,
@@ -63,6 +82,7 @@ export function ObjectDrawer({
 }: ObjectDrawerProps) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
+  const [client, setClient] = useState('');
   const [selectedTypeOption, setSelectedTypeOption] = useState('Ticket');
   const [customTypeName, setCustomTypeName] = useState('');
   const [customColor, setCustomColor] = useState<string | null>(null);
@@ -71,6 +91,7 @@ export function ObjectDrawer({
   const [watchdogInput, setWatchdogInput] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copiedLogId, setCopiedLogId] = useState<string | null>(null);
+  const [copiedAll, setCopiedAll] = useState(false);
 
   const allTypeButtons = useMemo(() => {
     const merged = new Set<string>([...OBJECT_TYPES, ...knownTypes]);
@@ -82,7 +103,9 @@ export function ObjectDrawer({
     setEditing(false);
     setConfirmDelete(false);
     setCopiedLogId(null);
+    setCopiedAll(false);
     setTitle(object.title);
+    setClient(object.client);
     if (allTypeButtons.includes(object.type)) {
       setSelectedTypeOption(object.type);
       setCustomTypeName('');
@@ -131,6 +154,7 @@ export function ObjectDrawer({
     await onUpdate({
       id: object.id,
       title: title.trim(),
+      client: client.trim(),
       type: effectiveEditType,
       description: description.trim(),
       status,
@@ -145,21 +169,19 @@ export function ObjectDrawer({
 
   const handleCopyLog = async (log: ActionLog) => {
     const text = formatActionLogForCopy(object.title, log);
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-    }
+    await copyTextToClipboard(text);
     setCopiedLogId(log.id);
     setTimeout(() => {
       setCopiedLogId((prev) => (prev === log.id ? null : prev));
+    }, 1500);
+  };
+
+  const handleCopyAllLogs = async () => {
+    const text = formatActionTrailForCopy(object, logs);
+    await copyTextToClipboard(text);
+    setCopiedAll(true);
+    setTimeout(() => {
+      setCopiedAll(false);
     }, 1500);
   };
 
@@ -194,6 +216,12 @@ export function ObjectDrawer({
               <span className="rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--pd-text-secondary)]">
                 {object.status}
               </span>
+              {object.client && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--pd-text-secondary)]">
+                  <Building2 className="h-3 w-3 text-[var(--pd-text-muted)]" />
+                  {object.client}
+                </span>
+              )}
               {alert && (
                 <span className="font-mono-num rounded-full border border-red-500/35 bg-red-500/10 px-2.5 py-0.5 text-xs font-semibold text-red-600 dark:text-red-400">
                   {alert.reason === 'due' ? 'Overdue ' : 'Idle '}
@@ -423,6 +451,25 @@ export function ObjectDrawer({
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-[var(--pd-text-secondary)]">
+                  Client
+                </label>
+                <input
+                  type="text"
+                  list="drawer-object-client-list"
+                  value={client}
+                  onChange={(e) => setClient(e.target.value)}
+                  placeholder="e.g. Pride Mobility"
+                  className="w-full rounded-xl border border-[var(--pd-border)] bg-[var(--pd-surface)] px-3 py-2 text-sm text-[var(--pd-text)] placeholder:text-[var(--pd-text-muted)] focus:border-[var(--pd-accent)] focus:outline-none"
+                />
+                <datalist id="drawer-object-client-list">
+                  {knownClients.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--pd-text-secondary)]">
                   Brief Description
                 </label>
                 <textarea
@@ -491,14 +538,40 @@ export function ObjectDrawer({
 
           {/* Action Log Audit Trail */}
           <div className="mt-6">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-heading flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--pd-text-secondary)]">
                 <History className="h-3.5 w-3.5 text-[var(--pd-accent)]" />
                 Action Audit Trail ({logs.length})
               </h3>
-              <span className="font-mono-num text-[11px] text-[var(--pd-text-muted)]">
-                Created {formatTimestampLabel(object.createdAt)}
-              </span>
+              <div className="flex items-center gap-2.5">
+                {logs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyAllLogs()}
+                    title="Copy entire action audit trail to clipboard"
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                      copiedAll
+                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] text-[var(--pd-text-secondary)] hover:border-[var(--pd-accent-border)] hover:text-[var(--pd-text)]'
+                    }`}
+                  >
+                    {copiedAll ? (
+                      <>
+                        <Check className="h-3 w-3" />
+                        Copied All
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copy All
+                      </>
+                    )}
+                  </button>
+                )}
+                <span className="font-mono-num text-[11px] text-[var(--pd-text-muted)]">
+                  Created {formatTimestampLabel(object.createdAt)}
+                </span>
+              </div>
             </div>
 
             {logs.length === 0 ? (

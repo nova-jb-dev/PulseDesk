@@ -91,6 +91,7 @@ export function CommandPalette({
       if (!q) return obj.status !== 'Closed';
       return (
         obj.title.toLowerCase().includes(q) ||
+        obj.client.toLowerCase().includes(q) ||
         obj.type.toLowerCase().includes(q) ||
         obj.description.toLowerCase().includes(q)
       );
@@ -341,6 +342,11 @@ export function CommandPalette({
                         <span className="truncate text-xs font-semibold text-[var(--pd-text)]">
                           {obj.title}
                         </span>
+                        {obj.client && (
+                          <span className="shrink-0 rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--pd-text-secondary)]">
+                            {obj.client}
+                          </span>
+                        )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <span className={`font-mono-num rounded-full px-2 py-0.5 text-[10px] font-semibold ${urgencyPill}`}>

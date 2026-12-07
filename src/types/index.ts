@@ -93,6 +93,7 @@ export interface WorkObject {
   id: string;
   type: ObjectType;
   title: string;
+  client: string;
   description: string;
   status: ObjectStatus;
   customColor: string | null;
@@ -141,6 +142,7 @@ export interface AppSettings {
 export interface CreateObjectInput {
   type: ObjectType;
   title: string;
+  client?: string;
   description?: string;
   status?: ObjectStatus;
   customColor?: string | null;
@@ -153,6 +155,7 @@ export interface UpdateObjectInput {
   id: string;
   type?: ObjectType;
   title?: string;
+  client?: string;
   description?: string;
   status?: ObjectStatus;
   customColor?: string | null;
