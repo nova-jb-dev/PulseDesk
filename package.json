@@ -1,6 +1,6 @@
 {
   "name": "pulsedesk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Lightweight, local-first Windows desktop work object & follow-up tracker",
   "main": "dist-electron/electron/main.js",
   "author": "Brackley Dev",
