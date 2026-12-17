@@ -458,7 +458,7 @@ export function ObjectDrawer({
                   list="drawer-object-client-list"
                   value={client}
                   onChange={(e) => setClient(e.target.value)}
-                  placeholder="e.g. Pride Mobility"
+                  placeholder="e.g. Acme Corp"
                   className="w-full rounded-xl border border-[var(--pd-border)] bg-[var(--pd-surface)] px-3 py-2 text-sm text-[var(--pd-text)] placeholder:text-[var(--pd-text-muted)] focus:border-[var(--pd-accent)] focus:outline-none"
                 />
                 <datalist id="drawer-object-client-list">

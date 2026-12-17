@@ -46,7 +46,7 @@ export class NotificationDispatcher {
   sendTest(settings: AppSettings): { ok: boolean; method: string; error?: string } {
     const title = 'PulseDesk Notification Test — Full Object Name Preview';
     const body =
-      'Ticket 223432 · Follow-Up Due\nWindows desktop notifications are active and ready.';
+      'Ticket #1042 · Follow-Up Due\nWindows desktop notifications are active and ready.';
 
     if (!Notification.isSupported()) {
       if (this.onFallbackBalloon) {

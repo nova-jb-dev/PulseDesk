@@ -61,7 +61,7 @@ describe('time utilities', () => {
     const formatted = formatActionTrailForCopy(
       {
         type: 'Ticket',
-        title: 'Ticket 222125',
+        title: 'Ticket #1042',
         status: 'Waiting',
         createdAt,
       },
@@ -83,7 +83,7 @@ describe('time utilities', () => {
 
     expect(formatted).toBe(
       [
-        `[Ticket] Ticket 222125 (Waiting)\nCreated: ${formatCopyDateTime(createdAt)}\nActions: 2`,
+        `[Ticket] Ticket #1042 (Waiting)\nCreated: ${formatCopyDateTime(createdAt)}\nActions: 2`,
         `[Emailed Customer] ${formatCopyDateTime(ts1)}\nChased\n[Next action due: ${formatCopyDateTime(due1)}]`,
         `[Private Note] ${formatCopyDateTime(ts2)}\nPrivate Note\n[Next action due: None]`,
       ].join('\n\n---\n\n')

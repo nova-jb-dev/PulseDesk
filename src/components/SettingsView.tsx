@@ -80,7 +80,7 @@ export function SettingsView({
 
   const sampleAlert = alerts[0];
   const toastTitle =
-    sampleAlert?.title ?? 'Ticket #223432 — Outlook 365 sync failure on Finance laptops';
+    sampleAlert?.title ?? 'Ticket #1042 — SSL certificate renewal check';
   const toastBody = sampleAlert
     ? `${sampleAlert.type} · ${sampleAlert.reason === 'due' ? 'Follow-Up Due' : 'Idle Watchdog'} — ${sampleAlert.message}`
     : 'Ticket · Follow-Up Due — Overdue 14m 22s';
