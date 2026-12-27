@@ -185,6 +185,37 @@ export function SettingsView({
                 );
               })}
             </div>
+
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-3.5 py-2.5">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[var(--pd-text)]">
+                  Show my day across the top
+                </div>
+                <p className="mt-0.5 text-[11px] text-[var(--pd-text-muted)]">
+                  Turn this off to fit more items on a small screen.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.showTimeline}
+                aria-label="Show my day across the top"
+                onClick={() =>
+                  void onUpdateSettings({ showTimeline: !settings.showTimeline })
+                }
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors ${
+                  settings.showTimeline
+                    ? 'bg-[var(--pd-accent)]'
+                    : 'bg-[var(--pd-border-strong)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                    settings.showTimeline ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
           </section>
 
           {/* Default Idle Alert Threshold */}

@@ -22,7 +22,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   launchAtStartup: true,
   typeColors: { ...DEFAULT_TYPE_COLORS },
   themeMode: 'dark',
-  viewMode: 'grid',
+  viewMode: 'list',
+  showTimeline: true,
+  timelineMinimized: false,
 };
 
 const CURRENT_SCHEMA_VERSION = 3;
@@ -586,6 +588,12 @@ export class PulseDeskDB {
       typeColors: parsedTypeColors,
       themeMode,
       viewMode,
+      showTimeline: map.has('showTimeline')
+        ? map.get('showTimeline') === 'true'
+        : DEFAULT_SETTINGS.showTimeline,
+      timelineMinimized: map.has('timelineMinimized')
+        ? map.get('timelineMinimized') === 'true'
+        : DEFAULT_SETTINGS.timelineMinimized,
     };
   }
 
@@ -618,6 +626,8 @@ export class PulseDeskDB {
       ['typeColors', JSON.stringify(merged.typeColors)],
       ['themeMode', merged.themeMode],
       ['viewMode', merged.viewMode],
+      ['showTimeline', String(Boolean(merged.showTimeline))],
+      ['timelineMinimized', String(Boolean(merged.timelineMinimized))],
     ];
 
     for (const [key, value] of entries) {

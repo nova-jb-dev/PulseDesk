@@ -53,6 +53,24 @@ const api: PulseDeskAPI = {
       ipcRenderer.removeListener('pulsedesk:focusObject', listener);
     };
   },
+
+  windowMinimize: () => ipcRenderer.invoke('pulsedesk:windowMinimize'),
+  windowToggleMaximize: () => ipcRenderer.invoke('pulsedesk:windowToggleMaximize'),
+  windowClose: () => ipcRenderer.invoke('pulsedesk:windowClose'),
+  windowIsMaximized: () => ipcRenderer.invoke('pulsedesk:windowIsMaximized'),
+
+  onWindowMaximizedChanged: (callback: (maximized: boolean) => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      maximized: boolean
+    ) => {
+      callback(maximized);
+    };
+    ipcRenderer.on('pulsedesk:windowMaximizedChanged', listener);
+    return () => {
+      ipcRenderer.removeListener('pulsedesk:windowMaximizedChanged', listener);
+    };
+  },
 };
 
 contextBridge.exposeInMainWorld('pulsedesk', api);

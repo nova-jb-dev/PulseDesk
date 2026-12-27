@@ -81,7 +81,7 @@ function resolveWindowBackgroundColor(mode: AppSettings['themeMode']): string {
   const isLight =
     mode === 'light' ||
     (mode === 'system' && !nativeTheme.shouldUseDarkColors);
-  return isLight ? '#F4F6FA' : '#09090B';
+  return isLight ? '#F7F9FC' : '#0B101B';
 }
 
 function loadNativeImage(filename: string): Electron.NativeImage {
@@ -206,9 +206,10 @@ function createMainWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1360,
     height: 860,
-    minWidth: 980,
-    minHeight: 640,
+    minWidth: 960,
+    minHeight: 620,
     title: 'PulseDesk',
+    frame: false,
     backgroundColor: resolveWindowBackgroundColor(initialTheme),
     icon: icon.isEmpty() ? undefined : icon,
     autoHideMenuBar: true,
@@ -218,6 +219,18 @@ function createMainWindow(): void {
       nodeIntegration: false,
       sandbox: false,
     },
+  });
+
+  mainWindow.on('maximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('pulsedesk:windowMaximizedChanged', true);
+    }
+  });
+
+  mainWindow.on('unmaximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('pulsedesk:windowMaximizedChanged', false);
+    }
   });
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
@@ -321,6 +334,33 @@ function registerIpcHandlers(): void {
       return { ok: false, method: 'none', error: 'App not initialized' };
     }
     return notifier.sendTest(db.getSettings());
+  });
+
+  ipcMain.handle('pulsedesk:windowMinimize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.minimize();
+    }
+  });
+
+  ipcMain.handle('pulsedesk:windowToggleMaximize', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+      return false;
+    }
+    mainWindow.maximize();
+    return true;
+  });
+
+  ipcMain.handle('pulsedesk:windowClose', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.close();
+    }
+  });
+
+  ipcMain.handle('pulsedesk:windowIsMaximized', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    return mainWindow.isMaximized();
   });
 }
 

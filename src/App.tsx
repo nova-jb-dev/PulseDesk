@@ -5,12 +5,12 @@ import {
   Moon,
   Plus,
   Search,
-  Settings,
   Sun,
 } from 'lucide-react';
 import appIcon from './assets/icon.png';
 import { AlertBanner } from './components/AlertBanner';
 import { CommandPalette } from './components/CommandPalette';
+import { DayTimeline } from './components/DayTimeline';
 import { NewObjectModal } from './components/NewObjectModal';
 import { ObjectCard } from './components/ObjectCard';
 import { ObjectDrawer } from './components/ObjectDrawer';
@@ -18,6 +18,7 @@ import { ObjectListRow } from './components/ObjectListRow';
 import { QuickLogModal } from './components/QuickLogModal';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar, type FilterTab } from './components/Sidebar';
+import { TopBar, type ActiveSubpage } from './components/TopBar';
 import {
   DEFAULT_TYPE_COLORS,
   OBJECT_TYPES,
@@ -62,7 +63,9 @@ const DEFAULT_APP_SETTINGS: AppSettings = {
   launchAtStartup: true,
   typeColors: { ...DEFAULT_TYPE_COLORS },
   themeMode: readCachedThemeMode(),
-  viewMode: 'grid',
+  viewMode: 'list',
+  showTimeline: true,
+  timelineMinimized: false,
 };
 
 export default function App() {
@@ -84,9 +87,13 @@ export default function App() {
   const [drawerLogs, setDrawerLogs] = useState<ActionLog[]>([]);
   const [quickLogObjectId, setQuickLogObjectId] = useState<string | null>(null);
   const [newModalOpen, setNewModalOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [subpage, setSubpage] = useState<ActiveSubpage>('today');
+  const [isMaximized, setIsMaximized] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [testNotifyStatus, setTestNotifyStatus] = useState<string | null>(null);
+
+  const settingsOpen = subpage === 'settings';
+  const guideOpen = subpage === 'guide';
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -154,15 +161,22 @@ export default function App() {
       applyPayload(payload);
     });
     const unsubFocus = window.pulsedesk.onFocusObject((objectId) => {
-      setSettingsOpen(false);
+      setSubpage('today');
       setCommandPaletteOpen(false);
       setSelectedId(objectId);
       setDrawerObjectId(objectId);
+    });
+    const unsubMaximized = window.pulsedesk.onWindowMaximizedChanged((max) => {
+      setIsMaximized(max);
+    });
+    void window.pulsedesk.windowIsMaximized().then((max) => {
+      setIsMaximized(max);
     });
 
     return () => {
       unsubState();
       unsubFocus();
+      unsubMaximized();
     };
   }, [applyPayload, refreshState]);
 
@@ -329,9 +343,9 @@ export default function App() {
           setDrawerObjectId(null);
           return;
         }
-        if (settingsOpen && !quickLogObjectId && !newModalOpen) {
+        if ((settingsOpen || guideOpen) && !quickLogObjectId && !newModalOpen) {
           e.preventDefault();
-          setSettingsOpen(false);
+          setSubpage('today');
           return;
         }
       }
@@ -349,7 +363,8 @@ export default function App() {
         quickLogObjectId ||
         newModalOpen ||
         commandPaletteOpen ||
-        settingsOpen
+        settingsOpen ||
+        guideOpen
       ) {
         return;
       }
@@ -403,6 +418,7 @@ export default function App() {
     commandPaletteOpen,
     drawerObjectId,
     filteredObjects,
+    guideOpen,
     newModalOpen,
     quickLogObjectId,
     selectedId,
@@ -511,9 +527,85 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-[var(--pd-canvas)] p-3 text-[var(--pd-text)] sm:p-4">
-      <div className="mx-auto flex min-h-[calc(100vh-2rem)] max-w-[1440px] gap-4">
-        {/* Option B Left Sidebar Navigation Card */}
+    <div className="flex h-screen flex-col overflow-hidden bg-[var(--pd-canvas)] text-[var(--pd-text)]">
+      {/* Stage 1 Custom Frameless Top Bar */}
+      <TopBar
+        subpage={subpage}
+        isMaximized={isMaximized}
+        searchQuery={searchQuery}
+        hasElectronWindow={Boolean(window.pulsedesk)}
+        onNavigateToday={() => setSubpage('today')}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        onNewItem={() => {
+          setSubpage('today');
+          setNewModalOpen(true);
+        }}
+        onToggleGuide={() =>
+          setSubpage((cur) => (cur === 'guide' ? 'today' : 'guide'))
+        }
+        onToggleSettings={() =>
+          setSubpage((cur) => (cur === 'settings' ? 'today' : 'settings'))
+        }
+        onWindowMinimize={() => void window.pulsedesk?.windowMinimize()}
+        onWindowToggleMaximize={() =>
+          void window.pulsedesk?.windowToggleMaximize().then(setIsMaximized)
+        }
+        onWindowClose={() => void window.pulsedesk?.windowClose()}
+      />
+
+      {/* Stage 1 Day Timeline Strip (Dashboard only, collapsible & hideable) */}
+      {subpage === 'today' && settings.showTimeline && (
+        <DayTimeline
+          objects={objects}
+          alertMap={alertMap}
+          defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
+          nowMs={nowMs}
+          selectedId={drawerObjectId ?? selectedId}
+          minimized={settings.timelineMinimized}
+          onSelectObject={(id) => {
+            setSelectedId(id);
+            setDrawerObjectId(id);
+          }}
+          onToggleMinimized={() =>
+            void handleUpdateSettings({
+              timelineMinimized: !settings.timelineMinimized,
+            })
+          }
+        />
+      )}
+
+      {/* Scrollable Workspace Body */}
+      <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+        {guideOpen ? (
+          <div className="mx-auto max-w-3xl rounded-2xl border border-[var(--pd-border)] bg-[var(--pd-surface)] p-6 shadow-[var(--pd-shadow-card)]">
+            <h1 className="font-heading text-xl font-bold text-[var(--pd-text)]">
+              User guide
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--pd-text-secondary)]">
+              The full interactive User guide (with sticky Table of Contents and live scroll-spy highlighting) will be completed in Stage 4, once all redesigned screens and settings are in place.
+            </p>
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {[
+                { key: 'Ctrl+K', desc: 'Find an item or run a command' },
+                { key: 'N', desc: 'Create a new item' },
+                { key: 'L', desc: 'Log an update on the selected item' },
+                { key: 'J / K', desc: 'Move selection down or up' },
+              ].map((row) => (
+                <div
+                  key={row.key}
+                  className="flex items-center justify-between rounded-xl border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-3.5 py-2.5 text-xs"
+                >
+                  <span className="text-[var(--pd-text-secondary)]">{row.desc}</span>
+                  <kbd className="font-mono-num rounded-md border border-[var(--pd-border)] bg-[var(--pd-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--pd-accent)]">
+                    {row.key}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+      <div className="mx-auto flex min-h-full max-w-[1440px] gap-4">
+        {/* Option B Left Sidebar Navigation Card (replaced in Stage 2) */}
         <Sidebar
           activeTab={activeTab}
           typeFilter={typeFilter}
@@ -525,34 +617,25 @@ export default function App() {
           defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
           settingsOpen={settingsOpen}
           onSelectTab={(tab) => {
-            setSettingsOpen(false);
+            setSubpage('today');
             setActiveTab(tab);
           }}
           onSelectType={(type) => {
-            setSettingsOpen(false);
+            setSubpage('today');
             setTypeFilter(type);
           }}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-          onOpenSettings={() => setSettingsOpen((v) => !v)}
+          onOpenSettings={() =>
+            setSubpage((cur) => (cur === 'settings' ? 'today' : 'settings'))
+          }
         />
 
         {/* Right Main Workspace Column */}
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          {/* Top Command Header */}
-          <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--pd-border)] bg-[var(--pd-surface)] px-4 py-2.5 shadow-[var(--pd-shadow-card)]">
-            {/* Mobile Brand + Live KPI Pills */}
+          {/* Compact Workspace Strip (replaced by Split Header in Stage 2) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--pd-border)] bg-[var(--pd-surface)] px-4 py-2.5 shadow-[var(--pd-shadow-card)]">
+            {/* Live KPI Pills */}
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-2 lg:hidden">
-                <img
-                  src={appIcon}
-                  alt="PulseDesk"
-                  className="h-8 w-8 shrink-0 object-contain"
-                />
-                <span className="font-heading text-sm font-bold text-[var(--pd-text)]">
-                  PulseDesk
-                </span>
-              </div>
-
               {counts.Open === 0 ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -563,18 +646,18 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSettingsOpen(false);
+                      setSubpage('today');
                       setActiveTab('Overdue');
                     }}
                     className={`font-mono-num inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
                       kpiSummary.overdue > 0
-                        ? 'border-red-500/30 bg-red-500/10 text-red-600 hover:bg-red-500/15 dark:text-red-400'
+                        ? 'border-amber-500/35 bg-[var(--pd-overdue-soft)] text-[var(--pd-overdue)] hover:opacity-90'
                         : 'border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] text-[var(--pd-text-muted)]'
                     }`}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        kpiSummary.overdue > 0 ? 'bg-red-500' : 'bg-zinc-400'
+                        kpiSummary.overdue > 0 ? 'bg-[var(--pd-overdue-dot)]' : 'bg-zinc-400'
                       }`}
                     />
                     {kpiSummary.overdue} Overdue
@@ -593,8 +676,8 @@ export default function App() {
               )}
             </div>
 
-            {/* Search + Theme Switch + Settings + New Object */}
-            <div className="flex flex-1 items-center justify-end gap-2 sm:max-w-lg">
+            {/* Inline Filter Search + Quick Theme Switch */}
+            <div className="flex flex-1 items-center justify-end gap-2 sm:max-w-md">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--pd-text-muted)]" />
                 <input
@@ -602,10 +685,10 @@ export default function App() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => {
-                    if (settingsOpen) setSettingsOpen(false);
+                    if (settingsOpen) setSubpage('today');
                     setSearchQuery(e.target.value);
                   }}
-                  placeholder="Search title, client, type, description..."
+                  placeholder="Filter title, client, type, description..."
                   className="w-full rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] py-1.5 pl-9 pr-8 text-xs text-[var(--pd-text)] placeholder:text-[var(--pd-text-muted)] focus:border-[var(--pd-accent)] focus:outline-none"
                 />
                 <kbd className="font-mono-num pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface)] px-1.5 py-0.2 text-[10px] text-[var(--pd-text-muted)]">
@@ -622,7 +705,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void handleUpdateSettings({ themeMode: 'light' })}
-                  title="Light Mode (Daylight Desk)"
+                  title="Light Mode"
                   aria-label="Light Mode"
                   className={`rounded-full p-1.5 transition ${
                     resolvedTheme === 'light'
@@ -635,7 +718,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void handleUpdateSettings({ themeMode: 'dark' })}
-                  title="Dark Mode (Carbon Teal)"
+                  title="Dark Mode"
                   aria-label="Dark Mode"
                   className={`rounded-full p-1.5 transition ${
                     resolvedTheme === 'dark'
@@ -646,34 +729,8 @@ export default function App() {
                   <Moon className="h-3.5 w-3.5" />
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setSettingsOpen((v) => !v)}
-                title="Watchdog, Theme & Desktop Settings"
-                aria-label="Settings"
-                className={`rounded-full border p-2 transition ${
-                  settingsOpen
-                    ? 'border-[var(--pd-accent)] bg-[var(--pd-accent-soft)] text-[var(--pd-accent)]'
-                    : 'border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] text-[var(--pd-text-secondary)] hover:border-[var(--pd-border-strong)] hover:text-[var(--pd-text)]'
-                }`}
-              >
-                <Settings className="h-4 w-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setNewModalOpen(true)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--pd-accent)] px-4 py-1.5 text-xs font-semibold text-[var(--pd-accent-fg)] transition hover:bg-[var(--pd-accent-hover)]"
-              >
-                <Plus className="h-4 w-4" />
-                <span>New Object</span>
-                <kbd className="font-mono-num hidden rounded-full bg-black/15 px-1.5 py-0.2 text-[10px] font-bold sm:inline">
-                  N
-                </kbd>
-              </button>
             </div>
-          </header>
+          </div>
 
           {!window.pulsedesk && (
             <div className="rounded-2xl border border-[var(--pd-accent-border)] bg-[var(--pd-accent-soft)] px-4 py-2.5 text-xs text-[var(--pd-text)]">
@@ -697,7 +754,7 @@ export default function App() {
               onUpdateSettings={handleUpdateSettings}
               onSetTypeColor={handleSetTypeColor}
               onTestNotification={handleTestNotification}
-              onClose={() => setSettingsOpen(false)}
+              onClose={() => setSubpage('today')}
             />
           ) : (
             <main className="flex flex-1 flex-col gap-4">
@@ -917,6 +974,8 @@ export default function App() {
           )}
         </div>
       </div>
+        )}
+      </div>
 
       <ObjectDrawer
         object={drawerObject}
@@ -963,7 +1022,7 @@ export default function App() {
         overdueCount={kpiSummary.overdue}
         onClose={() => setCommandPaletteOpen(false)}
         onSelectObject={(id) => {
-          setSettingsOpen(false);
+          setSubpage('today');
           setSelectedId(id);
           setDrawerObjectId(id);
         }}
@@ -971,13 +1030,16 @@ export default function App() {
           setSelectedId(id);
           setQuickLogObjectId(id);
         }}
-        onNewObject={() => setNewModalOpen(true)}
+        onNewObject={() => {
+          setSubpage('today');
+          setNewModalOpen(true);
+        }}
         onSnoozeAllOverdue={(minutes) => void handleSnoozeAllOverdue(minutes)}
         onToggleTheme={handleToggleTheme}
         onToggleViewMode={() =>
           handleSetViewMode(settings.viewMode === 'grid' ? 'list' : 'grid')
         }
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => setSubpage('settings')}
       />
     </div>
   );

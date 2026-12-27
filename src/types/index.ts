@@ -137,6 +137,8 @@ export interface AppSettings {
   typeColors: Record<string, string>;
   themeMode: ThemeMode;
   viewMode: ViewMode;
+  showTimeline: boolean;
+  timelineMinimized: boolean;
 }
 
 export interface CreateObjectInput {
@@ -192,4 +194,9 @@ export interface PulseDeskAPI {
   testNotification: () => Promise<{ ok: boolean; method: string; error?: string }>;
   onStateChanged: (callback: (payload: PulseDeskStatePayload) => void) => () => void;
   onFocusObject: (callback: (objectId: string) => void) => () => void;
+  windowMinimize: () => Promise<void>;
+  windowToggleMaximize: () => Promise<boolean>;
+  windowClose: () => Promise<void>;
+  windowIsMaximized: () => Promise<boolean>;
+  onWindowMaximizedChanged: (callback: (maximized: boolean) => void) => () => void;
 }

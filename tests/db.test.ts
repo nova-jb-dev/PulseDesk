@@ -103,13 +103,15 @@ describe('PulseDeskDB', () => {
     expect(db.getActionLogs(obj.id)).toHaveLength(0);
   });
 
-  it('persists app settings including launchAtStartup, typeColors, themeMode, viewMode, and per-object customColor', () => {
+  it('persists app settings including launchAtStartup, typeColors, themeMode, viewMode, timeline state, and per-object customColor', () => {
     const initial = db.getSettings();
     expect(initial.defaultWatchdogMinutes).toBe(60);
     expect(initial.launchAtStartup).toBe(true);
     expect(initial.typeColors.Ticket).toBe('#06B6D4');
     expect(initial.themeMode).toBe('dark');
-    expect(initial.viewMode).toBe('grid');
+    expect(initial.viewMode).toBe('list');
+    expect(initial.showTimeline).toBe(true);
+    expect(initial.timelineMinimized).toBe(false);
 
     const updated = db.updateSettings({
       defaultWatchdogMinutes: 120,
@@ -118,7 +120,9 @@ describe('PulseDeskDB', () => {
       launchAtStartup: false,
       typeColors: { Incident: '#F43F5E' },
       themeMode: 'light',
-      viewMode: 'list',
+      viewMode: 'grid',
+      showTimeline: false,
+      timelineMinimized: true,
     });
     expect(updated.defaultWatchdogMinutes).toBe(120);
     expect(updated.soundEnabled).toBe(false);
@@ -127,7 +131,9 @@ describe('PulseDeskDB', () => {
     expect(updated.typeColors.Incident).toBe('#F43F5E');
     expect(updated.typeColors.Ticket).toBe('#06B6D4');
     expect(updated.themeMode).toBe('light');
-    expect(updated.viewMode).toBe('list');
+    expect(updated.viewMode).toBe('grid');
+    expect(updated.showTimeline).toBe(false);
+    expect(updated.timelineMinimized).toBe(true);
 
     const customObj = db.createObject({
       type: 'Incident',
