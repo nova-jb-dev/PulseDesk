@@ -4,103 +4,151 @@
 
 # PulseDesk
 
-A fast, open-source, local-first Windows desktop work object & follow-up watchdog tracker by **Brackley Dev** — built with **Electron**, **React**, **TypeScript**, and embedded **SQLite** (`sql.js`), and packaged as both a Windows Installer (`PulseDesk-Setup.exe`) and a portable standalone `.exe` (`PulseDesk.exe`).
+[![Download PulseDesk Installer](https://img.shields.io/badge/Download-Windows%20installer-blue)](https://github.com/nova-jb-dev/PulseDesk/releases/latest/download/PulseDesk-Setup.exe)
+[![Download Portable EXE](https://img.shields.io/badge/Download-Portable%20EXE-1E293B)](https://github.com/nova-jb-dev/PulseDesk/releases/latest/download/PulseDesk.exe)
 
-## Download
+**PulseDesk** (Brackley Dev) is a local-first Windows desktop follow-up tracker for tickets, projects, sales leads, jobs, and internal tasks:
 
-Download prebuilt binaries from the repository's **Releases** page (or build them locally using `.\scripts\build-win.ps1`):
+1. **See your day at a glance** — track overdue, next-hour, later-today, and future follow-ups across a collapsible day timeline and switchable **List** and **Board** views
+2. **Log updates in seconds** — write what happened inline, set your next follow-up (or tick *I'm waiting on someone else*), and copy single entries or the full timestamped history for your PSA or CRM
+3. **Quiet-item & working-hours reminders** — get nudged only when items with no follow-up go quiet, and hold overnight or weekend alerts until your next working day starts as one combined notification
+4. **Stay in flow from the tray** — left-click the system tray icon to snooze overdue items or quick-add a new item due in 1 hour, and act directly from corner notifications (**Log it**, **Snooze 15 min**, **Snooze 1 hour**)
 
-- **Windows Installer (`PulseDesk-Setup.exe`)** *(Recommended)* — installs per-user (no admin required), supports choosing a custom install directory, adds Start Menu and Desktop shortcuts, registers in **Settings → Apps → Installed apps**, and enables Launch at Windows startup by default.
-- **Portable Single `.exe` (`PulseDesk.exe`)** — run directly with no installation.
+Built with **Electron**, **React**, **TypeScript**, and embedded **SQLite** (`sql.js`) — 100% local, zero telemetry, zero cloud accounts.
 
-## Features
+---
 
-### Work Objects & Dual-Theme Workspace
-- **Flexible Work Objects**: Track default types (**Ticket**, **Project**, **Sales Lead**, **Job**, **Internal Task**) or create unlimited custom object types, with 10 quick color swatches plus per-object hex overrides and statuses (**Active**, **Waiting**, **Snoozed**, **Closed**).
-- **Hybrid Desktop Navigation**: Left sidebar with a live **Watchdog Health** progress ring, status queue counts (including **Overdue Alerts**), color-coded **Types** filter list, SQLite status indicator, and a **Ctrl+K** Command Palette launcher.
-- **Command Header & Dual Layouts**: Top header with live KPI pills (**Overdue**, **Due Soon**, **On Track**, or **All Clear · 0 Overdue**), instant search bar (`/`), **Bento Grid** and **Compact List** view switcher, and a **New Object** (`N`) trigger.
-- **Dark, Light & System Themes**: Instant switching between **Dark · Carbon Teal**, **Light · Daylight Desk**, and **System · Match Windows**, persisted in SQLite.
+## Screenshots
 
-### Watchdog Timers & Persistent Alert Queue
-- **1-Second Live Telemetry**: Real-time countdowns, time-since-last-action readouts, completion bars, and semantic traffic-light badges (**OVERDUE**, **DUE SOON** within 15 minutes, **IDLE SOON** at 75% of the idle watchdog threshold, **ON TRACK**, **SNOOZED**, **CLOSED**, and **NO TIMER**).
-- **Persistent Alert Queue (`SLA BREACH ALERT`)**: Highlights all overdue follow-ups and idle items at the top of the workspace with 1-click **Log Action**, **+15m**, **+1h**, and **Close** actions.
-- **Background Scheduler (5-Second Tick)**: Automatically wakes expired snoozed items back to **Active**, avoids duplicate alert spam per deadline/activity cycle, and syncs live state to the UI.
-- **Native Windows Toast Notifications & Tray Badges**: Dispatches click-to-focus Windows Toast notifications (with System Tray balloon fallback), swaps the tray icon to the alert badge variant, sets a Windows taskbar overlay icon, and updates the window title (`(N Overdue) PulseDesk`).
+| Today — List View (Dark) | Today — List View (Light) |
+| --- | --- |
+| ![Today List View Dark](docs/screenshots/01-today-dark.png) | ![Today List View Light](docs/screenshots/02-today-light.png) |
 
-### Pop-Out Detail Tray & Action Audit Trail
-- **Slide-Over Detail Tray**: Displays full item metadata alongside **Next Action Due** and **Time Since Last Action** telemetry cards and a quick-action pill bar (**Log Action (`L`)**, **Snooze 15m**, **Snooze 1h**, **Close**, **Edit Details**).
-- **Inline Edit & Per-Object Watchdog Override**: Update title, type (or custom type), color override, status, description, or override the idle alert threshold for an individual object (with explicit confirmation before deletion).
-- **Chronological Action Audit Trail & 1-Click Copy**: View timestamped action history in a vertical timeline and click **Copy** on any entry to copy a clean plain-text summary block formatted for PSA, ticketing, or CRM paste.
+| Today — Board View | Settings |
+| --- | --- |
+| ![Today Board View](docs/screenshots/03-board.png) | ![Settings](docs/screenshots/04-settings.png) |
 
-### Quick Action Log & Command Palette
-- **Quick Action Log (`L`)**: Log updates categorized as **Worked On**, **Private Note**, **Emailed Customer**, **Called Customer**, or **Chased Confirmation**, press `Ctrl+Enter` to save immediately, set a follow-up timer via 1-click presets (**15m**, **30m**, **1h**, **4h**, **1d**, **Custom**, or **No timer**) with a live target clock readout, and optionally update status (**Active**, **Waiting**, **Closed**).
-- **Command Palette (`Ctrl+K`)**: Fuzzy-jump directly to matching work objects or execute instant actions — **Create New Work Object**, **Quick Action Log on Selected Object**, **Snooze All Overdue Alerts by +15m**, **Switch Theme**, **Toggle Bento Grid / Compact List View**, and **Open Watchdog & Desktop Settings**.
+| System Tray Popover | Actionable Notification |
+| --- | --- |
+| ![System Tray Popover](docs/screenshots/05-tray-popover.png) | ![Actionable Notification](docs/screenshots/06-notification.png) |
 
-### System Tray, Startup & Local Storage
-- **System Tray & Single Instance**: Closing the window hides PulseDesk to the system tray (single-instance locked) so watchdog timers keep running silently in the background. Right-click the tray icon to **Open PulseDesk**, **Check Timers Now**, or **Quit PulseDesk**.
-- **Windows Startup Integration**: Enabled by default (`Launch at Windows startup`), automatically registering both installed and portable executables so PulseDesk starts silently with Windows.
-- **100% Local & Offline**: Embedded WebAssembly SQLite (`sql.js`) with atomic file writes and a strict `'self'` Content Security Policy — zero cloud accounts, telemetry, or external network requests.
+All screenshots live in [docs/screenshots/](docs/screenshots/).
 
-## Settings Reference
+---
 
-Open **Settings** from the header gear button, sidebar footer, or Command Palette (`Ctrl+K`). All preferences persist locally in SQLite (`%APPDATA%\PulseDesk\pulsedesk.db`):
+## Privacy & What Touches the Network
 
-| Section | Setting | Default | Description |
-| --- | --- | --- | --- |
-| Appearance | Theme & Colour Scheme | `Dark · Carbon Teal` | Switch between **Dark · Carbon Teal**, **Light · Daylight Desk**, and **System · Match Windows** |
-| Appearance | Layout View Mode | `Bento Grid` | Toggle between **Bento Grid** cards and **Compact List** rows (persisted in SQLite) |
-| Watchdog | Default Idle Alert Threshold | `1h` (60 min) | Idle timeout (`30m`, `1h`, `2h`, `4h`, or `Off`) before an active item triggers a Watchdog reminder |
-| Object Types | Object Type Colours | `Ticket` `#06B6D4`, `Project` `#6366F1`, `Sales Lead` `#10B981`, `Job` `#8B5CF6`, `Internal Task` `#64748B` | Customize hex colors per object type or click **Add Custom Type** to define new categories |
-| Windows Behavior | Notification sound | `On` | Play chime on overdue follow-up alerts |
-| Windows Behavior | Keep running in system tray on close | `On` | Hide window to the system tray on close so watchdog timers keep running |
-| Windows Behavior | Launch at Windows startup | `On` | Register PulseDesk with Windows startup apps when signing in |
-| Diagnostics | Send Test Notification | — | Dispatch a test Windows Toast / Tray notification alongside live Toast & System Tray previews |
+PulseDesk is designed so **your work items, client names, and notes never leave your machine**:
 
-## Keyboard Shortcuts
+- **No accounts, no cloud sync, no telemetry, no crash reporting, no auto-update checks.**
+- **Zero network requests:** PulseDesk runs with a strict `'self'` Content Security Policy and never contacts external servers during normal usage.
+- **Local storage only:**
+  - Embedded SQLite database (items, action history, and preferences): `%APPDATA%\PulseDesk\pulsedesk.db`.
+  - Click **Settings → Your data → Open folder** at any time to open Windows Explorer directly to your database file for backup or transfer.
+
+---
+
+## Features & Shortcuts
+
+### Day Timeline, List & Board Views
+- **Collapsible day timeline:** Maps your working day across the top with a live `now` marker, amber overdue dots, teal upcoming dots, hollow snoozed rings, and activity ticks. Minimise it to a slim dot bar right from the dashboard or hide it completely in Settings.
+- **Split master-detail List view:** Groups items by time horizon (**Overdue** with one-click **Snooze all 15 min**, **Next hour**, **Later today**, **Not today**) with calm minute/hour timing and a persistent right-hand detail & quick-log panel.
+- **4-column Board view:** Shows **Overdue**, **Next hour**, **Later today**, and **Not today** side by side; clicking any card opens the detail panel alongside the board (`Esc` or **Close panel** returns to all four columns).
+- **Unified `Ctrl+K` command palette:** Search across **both open and closed items** by title, client, type, or notes, or run commands (New item, List/Board, Timeline minimise/hide, Theme switch, Snooze all overdue, Settings, User guide).
+
+### Inline Logging, Working Hours, Tray & Guide
+- **Inline quick-log & copyable audit trail:** Log updates (`Worked on`, `Emailed`, `Called`, `Chased`, `Private note`) with preset follow-ups (`15 min`, `30 min`, `1 hour`, `4 hours`, `1 day`, `Set time`, `None`), live reminder preview, **I'm waiting on someone else**, and one-click **Copy** / **Copy all** history export.
+- **Smart reminder rules:** A scheduled follow-up time always wins over quiet-item nudges. Enable **Only remind me in working hours** (`Mon–Sun`, custom start/end times) so anything due overnight waits and arrives as one notification when your day starts.
+- **System tray popover & actionable notifications:** Left-click the tray icon to inspect overdue items, snooze by **15 min**, or quick-add a new item using your chosen default type. Actionable corner notifications show the client and last note with **Log it**, **Snooze 15 min**, and **Snooze 1 hour** buttons.
+- **Built-in User guide (`?`):** Click `?` in the top bar for an in-app guide with a sticky scroll-spy table of contents.
+
+### Keyboard Shortcuts
 
 | Shortcut | Where | Action |
 | --- | --- | --- |
-| `Ctrl+K` (`Cmd+K`) | Global (In-App) | Open / close the Command Palette |
-| `N` | Dashboard | Create a new work object |
-| `L` | Dashboard / Detail Tray | Open Quick Action Log for the selected or open object |
+| `Ctrl+K` | Global (In-App) | Find any item (open or closed) or run a command |
+| `N` | Dashboard | Open the New item panel |
+| `L` | Dashboard | Jump straight into the **What happened?** log box |
 | `J` / `K` or `↓` / `↑` | Dashboard | Move selection down / up |
-| `Enter` | Dashboard / Command Palette | Open selected object detail tray or run selected command |
-| `/` | Dashboard | Focus the search bar |
-| `Ctrl+Enter` | Quick Action Log | Save the action log immediately |
-| `Esc` | Modals / Detail Tray / Settings | Close the active palette, modal, detail tray, or settings view |
+| `Ctrl+Enter` | Inline Logger / New Item | Save update (`Log it`) or add the new item |
+| `Esc` | Palette / Panels / Subpages | Close palette, cancel New item, hide Board panel, or return to Today |
 
-## Building on Windows (Installer & Portable `.exe`)
+---
 
-Requires [Node.js 20+ (22 LTS recommended)](https://nodejs.org/) on Windows 10/11:
+## Settings Reference
+
+Open **Settings** from the sliders icon in the top bar or `Ctrl+K`. Changes save immediately to `%APPDATA%\PulseDesk\pulsedesk.db`:
+
+| Group | Setting | Default | Description |
+| --- | --- | --- | --- |
+| **Reminders** | Remind me about quiet items after | `1 hour` | `30 min`, `1 hour`, `2 hours`, `4 hours`, or `Never` — applies only to items with no follow-up set |
+| | Only remind me in working hours | `On` (`Mon–Fri`, `08:00–18:00`) | Holds overnight/weekend alerts and delivers them as one notification when working hours start; also sets the Day Timeline range |
+| | Play a sound | `On` | Plays a subtle chime when a notification appears |
+| | Check that Windows is showing notifications | `Send a test` | Dispatches a live preview of PulseDesk's actionable notification |
+| **Types** | Type colours & custom types | `Ticket`, `Project`, `Sales Lead`, `Job`, `Internal Task` | Click any colour swatch to customise, see live open item counts, or add custom types |
+| | Default type when adding from system tray | `Ticket` | Item type used by the quick-add box in the tray popover |
+| **Appearance** | Theme | `Dark` | `Match Windows`, `Dark`, or `Light` |
+| | Layout | `List` | `List` or `Board` |
+| | Show my day across the top | `On` | Show or completely hide the Day Timeline strip |
+| **Starting up** | Start with Windows | `On` | Launch PulseDesk automatically when signing in to Windows |
+| | Keep reminding me after I close the window | `On` | Hide to the system tray on close so reminders keep running |
+| **Your data** | Database folder | `%APPDATA%\PulseDesk\pulsedesk.db` | **Open folder** opens Windows Explorer straight to your database |
+
+---
+
+## Building from Source (Clean Clone)
+
+### Prerequisites
+
+- **Windows 10 / 11** with [Node.js 20+ (22 LTS recommended)](https://nodejs.org/)
+
+### 1. Run Typecheck & Tests
 
 ```powershell
-# Install dependencies and run PulseDesk in development mode
 npm install
-npm run dev
-
-# Run TypeScript checks and unit tests
 npm run typecheck
 npm test
+```
 
-# Build icons, test, compile, and package BOTH PulseDesk-Setup.exe and PulseDesk.exe
+### 2. Build Portable Single `.exe` & Installer
+
+```powershell
+# Generates icons, runs typecheck & tests, builds renderer + Electron, and packages both binaries
 .\scripts\build-win.ps1
 
-# Optional flags for scripts\build-win.ps1:
+# Optional flags:
 #   -PortableOnly   Build only portable PulseDesk.exe
 #   -SkipInstall    Skip npm install / npm ci
 #   -NoPause        Exit without waiting for Enter (used in CI)
 ```
 
-Packaged binaries are written to `release\PulseDesk-Setup.exe` and `release\PulseDesk.exe`. The PowerShell build script automatically generates application/tray icons from `assets\logo-source.png` and includes recovery from Electron's cached Windows archive if `extract-zip` exits early.
+Outputs:
+- `release\PulseDesk-Setup.exe`
+- `release\PulseDesk.exe`
 
-## Data & Database Location
+---
 
-- **SQLite Database**: `%APPDATA%\PulseDesk\pulsedesk.db` (stores work objects, action audit logs, and app settings). Upgrading or uninstalling via `PulseDesk-Setup.exe` preserves your database.
+## Installing, Updating & Uninstalling on Windows
 
-## GitHub Actions CI & Releases
+### Download
+- **Installer (recommended):** Download [**PulseDesk-Setup.exe**](https://github.com/nova-jb-dev/PulseDesk/releases/latest/download/PulseDesk-Setup.exe).
+- **Portable:** Download [**PulseDesk.exe**](https://github.com/nova-jb-dev/PulseDesk/releases/latest/download/PulseDesk.exe) and run it directly with no installation.
 
-Pushing to `main` triggers [.github/workflows/build.yml](.github/workflows/build.yml) on `windows-latest`, which automatically installs dependencies, runs `npm run typecheck` and `npm test`, builds both `PulseDesk-Setup.exe` and `PulseDesk.exe` via `.\scripts\build-win.ps1 -NoPause`, and uploads them as workflow artifacts. Pushing a version tag (e.g. `git tag v1.0.0 && git push origin v1.0.0`) automatically creates a GitHub Release with `PulseDesk-Setup.exe` and `PulseDesk.exe` attached.
+### Install
+- **Unsigned app warning:** Release `.exe` and setup builds are not Authenticode-signed, so Microsoft Defender SmartScreen may show **"Windows protected your PC"**. Click *More info* → *Run anyway* only after verifying you downloaded it from this repository's [latest release page](https://github.com/nova-jb-dev/PulseDesk/releases/latest) (or built it yourself).
+- **Run `PulseDesk-Setup.exe`:**
+  - Installs **per-user only** (no admin prompt) and lets you choose the install directory.
+  - Adds Start Menu and Desktop shortcuts and enables **Start with Windows** by default so follow-up reminders stay active.
 
-## License
+### Update
+- Right-click the PulseDesk tray icon and choose **Quit PulseDesk**, then run the newer `PulseDesk-Setup.exe` (or replace the portable `PulseDesk.exe`). Your items, history, and settings in `%APPDATA%\PulseDesk\pulsedesk.db` are preserved automatically.
 
-[MIT](LICENSE) — Copyright (c) 2026 Brackley Dev
+### Uninstall
+- Open **Settings → Apps → Installed apps**, find **PulseDesk**, and choose **Uninstall**.
+- Your database in `%APPDATA%\PulseDesk\pulsedesk.db` stays intact unless you delete it manually.
+
+---
+
+## Licence
+
+- **PulseDesk:** [MIT License](LICENSE) — `Copyright (c) 2026 Brackley Dev`

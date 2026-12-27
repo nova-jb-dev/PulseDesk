@@ -17,6 +17,7 @@ export function TrayPopoverApp() {
   const [objects, setObjects] = useState<WorkObject[]>([]);
   const [alerts, setAlerts] = useState<OverdueAlert[]>([]);
   const [themeMode, setThemeMode] = useState<ThemeMode>('dark');
+  const [trayDefaultType, setTrayDefaultType] = useState<string>('Ticket');
   const [quickTitle, setQuickTitle] = useState('');
   const [adding, setAdding] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -29,6 +30,7 @@ export function TrayPopoverApp() {
     setObjects(payload.objects);
     setAlerts(payload.alerts);
     setThemeMode(payload.settings.themeMode);
+    setTrayDefaultType(payload.settings.trayDefaultType || 'Ticket');
     setNowMs(Date.now());
   }, []);
 
@@ -90,7 +92,7 @@ export function TrayPopoverApp() {
     setAdding(true);
     try {
       await window.pulsedesk.createObject({
-        type: 'Ticket',
+        type: trayDefaultType || 'Ticket',
         title: cleaned,
         status: 'Active',
         nextActionDue: addMinutesIso(60),
@@ -204,7 +206,7 @@ export function TrayPopoverApp() {
             type="text"
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
-            placeholder="New item, due in 1 hour"
+            placeholder={`New ${trayDefaultType.toLowerCase()}, due in 1 hour`}
             className="min-w-0 flex-1 rounded-md border border-[var(--pd-border-strong)] bg-[var(--pd-surface-subtle)] px-3 py-1.5 text-[13px] text-[var(--pd-text)] placeholder:text-[var(--pd-text-muted)] focus:border-[var(--pd-accent)] focus:outline-none"
           />
           <button

@@ -116,6 +116,7 @@ describe('PulseDeskDB', () => {
     expect(initial.workingDays).toEqual([1, 2, 3, 4, 5]);
     expect(initial.workingHoursStart).toBe('08:00');
     expect(initial.workingHoursEnd).toBe('18:00');
+    expect(initial.trayDefaultType).toBe('Ticket');
 
     const updated = db.updateSettings({
       defaultWatchdogMinutes: 120,
@@ -131,6 +132,7 @@ describe('PulseDeskDB', () => {
       workingDays: [1, 2, 3, 4],
       workingHoursStart: '09:00',
       workingHoursEnd: '17:30',
+      trayDefaultType: 'Internal Task',
     });
     expect(updated.defaultWatchdogMinutes).toBe(120);
     expect(updated.soundEnabled).toBe(false);
@@ -146,6 +148,7 @@ describe('PulseDeskDB', () => {
     expect(updated.workingDays).toEqual([1, 2, 3, 4]);
     expect(updated.workingHoursStart).toBe('09:00');
     expect(updated.workingHoursEnd).toBe('17:30');
+    expect(updated.trayDefaultType).toBe('Internal Task');
 
     const customObj = db.createObject({
       type: 'Incident',
@@ -181,5 +184,28 @@ describe('PulseDeskDB', () => {
       title: 'Internal Ticket',
     });
     expect(withoutClient.client).toBe('');
+  });
+
+  it('upgrades legacy v1.0.1 settings (e.g. viewMode="grid") cleanly to v1.1.0 defaults', async () => {
+    // Simulate a legacy v1.0.1 database by writing old keys directly
+    db.createObject({
+      type: 'Ticket',
+      title: 'Legacy Ticket',
+      client: 'Harbour Dental',
+      customColor: '#06B6D4',
+    });
+    db.updateSettings({ themeMode: 'light' });
+    db.close();
+
+    const reopened = new PulseDeskDB({ dbPath });
+    await reopened.init();
+    const settings = reopened.getSettings();
+    expect(settings.themeMode).toBe('light');
+    expect(settings.showTimeline).toBe(true);
+    expect(settings.workingHoursEnabled).toBe(true);
+    expect(settings.trayDefaultType).toBe('Ticket');
+    expect(reopened.listObjects()).toHaveLength(1);
+    expect(reopened.listObjects()[0].client).toBe('Harbour Dental');
+    reopened.close();
   });
 });

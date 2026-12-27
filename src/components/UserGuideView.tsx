@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import guideBoardImg from '../assets/guide/guide-board.png';
+import guideNotificationImg from '../assets/guide/guide-notification.png';
+import guideRemindersImg from '../assets/guide/guide-reminders.png';
+import guideTodayHistoryImg from '../assets/guide/guide-today-history.png';
+import guideTrayImg from '../assets/guide/guide-tray.png';
 
 interface GuideSectionMeta {
   id: string;
@@ -237,6 +242,16 @@ export function UserGuideView() {
               <strong className="text-[var(--pd-text)]">All types</strong> dropdown to narrow the view. Need to find a closed item quickly? Press{' '}
               <kbd className="font-mono-num rounded border border-[var(--pd-border)] bg-[var(--pd-surface)] px-1.5 py-0.5 text-[12px] text-[var(--pd-text)]">Ctrl+K</kbd> — search checks both open and closed items.
             </p>
+            <figure className="mt-4">
+              <img
+                src={guideBoardImg}
+                alt="Board view showing Overdue, Next hour, Later today, and Not today columns"
+                className="w-full rounded-lg border border-[var(--pd-border)] shadow-sm"
+              />
+              <figcaption className="mt-2 text-[12px] text-[var(--pd-text-muted)]">
+                Board view groups open items across four time horizons.
+              </figcaption>
+            </figure>
           </section>
 
           {/* Adding and logging items */}
@@ -273,6 +288,16 @@ export function UserGuideView() {
               <strong className="text-[var(--pd-text)]">Copy</strong> on a single entry or{' '}
               <strong className="text-[var(--pd-text)]">Copy all</strong> for the full audit trail formatted as plain text.
             </p>
+            <figure className="mt-4">
+              <img
+                src={guideTodayHistoryImg}
+                alt="List view with the inline logger and History Copy / Copy all highlighted"
+                className="w-full rounded-lg border border-[var(--pd-border)] shadow-sm"
+              />
+              <figcaption className="mt-2 text-[12px] text-[var(--pd-text-muted)]">
+                Log updates inline and use Copy or Copy all in History to paste into your ticketing system or CRM.
+              </figcaption>
+            </figure>
           </section>
 
           {/* Waiting, snoozing and closing */}
@@ -340,6 +365,16 @@ export function UserGuideView() {
               <strong className="text-[var(--pd-text)]">Working hours.</strong> Turn on{' '}
               <strong className="text-[var(--pd-text)]">Only remind me in working hours</strong> and pick your working days and times (for example, Mon–Fri, 08:00 to 18:00). Anything that falls due overnight or on a weekend waits quietly and arrives as one single notification when your next working day begins.
             </p>
+            <figure className="mt-4">
+              <img
+                src={guideRemindersImg}
+                alt="Settings Reminders section highlighting quiet items and working hours"
+                className="w-full rounded-lg border border-[var(--pd-border)] shadow-sm"
+              />
+              <figcaption className="mt-2 text-[12px] text-[var(--pd-text-muted)]">
+                Quiet-item threshold and working-hours schedule in Settings → Reminders.
+              </figcaption>
+            </figure>
           </section>
 
           {/* Notifications and the system tray */}
@@ -356,8 +391,32 @@ export function UserGuideView() {
               When an item becomes overdue during working hours, PulseDesk shows a notification with the item title, client, and your last note, along with quick actions to jump straight in or snooze it. The PulseDesk icon in your system tray also shifts its top-right dot to warm amber whenever anything is overdue.
             </p>
             <p className="mt-3">
-              With <strong className="text-[var(--pd-text)]">Keep reminding me after I close the window</strong> turned on, closing the main window hides PulseDesk to the system tray so timers keep running silently. Right-click the tray icon at any time to open PulseDesk, check timers immediately, or quit completely.
+              With <strong className="text-[var(--pd-text)]">Keep reminding me after I close the window</strong> turned on, closing the main window hides PulseDesk to the system tray so timers keep running silently. Left-click the tray icon for a quick overview with inline{' '}
+              <strong className="text-[var(--pd-text)]">15 min</strong> snooze buttons and a bottom quick-add box (you can pick its default item type under{' '}
+              <strong className="text-[var(--pd-text)]">Settings → Types</strong>). Right-click the tray icon to open PulseDesk, check timers immediately, or quit completely.
             </p>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <figure>
+                <img
+                  src={guideTrayImg}
+                  alt="System tray popover window showing overdue items, 15 min snooze buttons, and quick-add box"
+                  className="w-full rounded-lg border border-[var(--pd-border)] shadow-sm"
+                />
+                <figcaption className="mt-2 text-[12px] text-[var(--pd-text-muted)]">
+                  Left-click the tray icon to snooze overdue items or quick-add a new one.
+                </figcaption>
+              </figure>
+              <figure>
+                <img
+                  src={guideNotificationImg}
+                  alt="Actionable notification popup with Log it, Snooze 15 min, and Snooze 1 hour buttons"
+                  className="w-full rounded-lg border border-[var(--pd-border)] shadow-sm"
+                />
+                <figcaption className="mt-2 text-[12px] text-[var(--pd-text-muted)]">
+                  Actionable notifications let you jump straight to logging or snooze in one click.
+                </figcaption>
+              </figure>
+            </div>
           </section>
 
           {/* Types and appearance */}

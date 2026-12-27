@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   workingDays: [1, 2, 3, 4, 5],
   workingHoursStart: '08:00',
   workingHoursEnd: '18:00',
+  trayDefaultType: 'Ticket',
 };
 
 function sanitizeClockHHMM(value: string | undefined, fallback: string): string {
@@ -653,6 +654,8 @@ export class PulseDeskDB {
         map.get('workingHoursEnd'),
         DEFAULT_SETTINGS.workingHoursEnd
       ),
+      trayDefaultType:
+        map.get('trayDefaultType')?.trim() || DEFAULT_SETTINGS.trayDefaultType,
     };
   }
 
@@ -687,6 +690,11 @@ export class PulseDeskDB {
         partial.workingHoursEnd,
         current.workingHoursEnd
       ),
+      trayDefaultType:
+        partial.trayDefaultType !== undefined &&
+        partial.trayDefaultType.trim().length > 0
+          ? partial.trayDefaultType.trim()
+          : current.trayDefaultType,
     };
 
     const entries: [string, string][] = [
@@ -703,6 +711,7 @@ export class PulseDeskDB {
       ['workingDays', JSON.stringify(merged.workingDays)],
       ['workingHoursStart', merged.workingHoursStart],
       ['workingHoursEnd', merged.workingHoursEnd],
+      ['trayDefaultType', merged.trayDefaultType],
     ];
 
     for (const [key, value] of entries) {

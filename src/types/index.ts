@@ -143,6 +143,7 @@ export interface AppSettings {
   workingDays: number[];
   workingHoursStart: string;
   workingHoursEnd: string;
+  trayDefaultType: string;
 }
 
 export interface CreateObjectInput {

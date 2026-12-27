@@ -341,6 +341,36 @@ export function SettingsView({
                 Add type
               </button>
             </form>
+
+            {/* Default type for quick-add from system tray */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-medium text-[var(--pd-text)]">
+                  Default type when adding from system tray
+                </div>
+                <p className="mt-0.5 text-[12.5px] text-[var(--pd-text-muted)]">
+                  Used by the quick-add box at the bottom of the tray window.
+                </p>
+              </div>
+              <select
+                aria-label="Default type when adding from system tray"
+                value={
+                  knownTypes.includes(settings.trayDefaultType)
+                    ? settings.trayDefaultType
+                    : knownTypes[0] ?? 'Ticket'
+                }
+                onChange={(e) =>
+                  void onUpdateSettings({ trayDefaultType: e.target.value })
+                }
+                className="rounded-md border border-[var(--pd-border-strong)] bg-[var(--pd-surface)] px-3 py-1.5 text-[13px] text-[var(--pd-text)] focus:border-[var(--pd-accent)] focus:outline-none"
+              >
+                {knownTypes.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </section>
 

@@ -66,6 +66,7 @@ const DEFAULT_APP_SETTINGS: AppSettings = {
   workingDays: [1, 2, 3, 4, 5],
   workingHoursStart: '08:00',
   workingHoursEnd: '18:00',
+  trayDefaultType: 'Ticket',
 };
 
 function parseHourFromClock(clock: string, fallback: number): number {
