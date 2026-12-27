@@ -11,6 +11,7 @@ import {
   type DashboardStatusTab,
 } from './components/TodayListView';
 import { TopBar, type ActiveSubpage } from './components/TopBar';
+import { UserGuideView } from './components/UserGuideView';
 import {
   DEFAULT_TYPE_COLORS,
   OBJECT_TYPES,
@@ -61,7 +62,20 @@ const DEFAULT_APP_SETTINGS: AppSettings = {
   viewMode: 'list',
   showTimeline: true,
   timelineMinimized: false,
+  workingHoursEnabled: true,
+  workingDays: [1, 2, 3, 4, 5],
+  workingHoursStart: '08:00',
+  workingHoursEnd: '18:00',
 };
+
+function parseHourFromClock(clock: string, fallback: number): number {
+  const match = /^(\d{2}):(\d{2})$/.exec(clock);
+  if (!match) return fallback;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (Number.isNaN(h) || Number.isNaN(m)) return fallback;
+  return m >= 30 ? Math.min(24, h + 1) : h;
+}
 
 type RightPaneMode = 'detail' | 'new';
 
@@ -217,6 +231,23 @@ export default function App() {
     }
     return map;
   }, [alerts]);
+
+  const typeItemCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const obj of objects) {
+      if (obj.status !== 'Closed') {
+        map[obj.type] = (map[obj.type] ?? 0) + 1;
+      }
+    }
+    return map;
+  }, [objects]);
+
+  const timelineBounds = useMemo(() => {
+    const startHour = parseHourFromClock(settings.workingHoursStart, 8);
+    const rawEnd = parseHourFromClock(settings.workingHoursEnd, 18);
+    const endHour = rawEnd > startHour ? rawEnd : Math.min(24, startHour + 10);
+    return { startHour, endHour };
+  }, [settings.workingHoursStart, settings.workingHoursEnd]);
 
   const counts = useMemo(() => {
     return {
@@ -476,14 +507,18 @@ export default function App() {
     );
   };
 
+  const handleOpenDataFolder = async () => {
+    await window.pulsedesk?.openDataFolder();
+  };
+
   const handleToggleTheme = () => {
     const nextMode: ThemeMode = resolvedTheme === 'dark' ? 'light' : 'dark';
     void handleUpdateSettings({ themeMode: nextMode });
   };
 
   const handleSetViewMode = (mode: ViewMode) => {
-    if (mode === 'board' && rightPaneMode !== 'new') {
-      setBoardPaneOpen(false);
+    if (mode === 'board' && (selectedId !== null || rightPaneMode === 'new')) {
+      setBoardPaneOpen(true);
     }
     void handleUpdateSettings({ viewMode: mode });
   };
@@ -550,6 +585,8 @@ export default function App() {
           nowMs={nowMs}
           selectedId={rightPaneMode === 'detail' ? selectedId : null}
           minimized={settings.timelineMinimized}
+          startHour={timelineBounds.startHour}
+          endHour={timelineBounds.endHour}
           onSelectObject={handleSelectItemFromAnywhere}
           onToggleMinimized={() =>
             void handleUpdateSettings({
@@ -561,53 +598,20 @@ export default function App() {
 
       {/* Main Content Area */}
       {guideOpen ? (
-        <div className="flex-1 overflow-y-auto px-6 py-8">
-          <div className="mx-auto max-w-3xl rounded-xl border border-[var(--pd-border)] bg-[var(--pd-surface)] p-6">
-            <h1 className="font-heading text-xl font-semibold text-[var(--pd-text)]">
-              User guide
-            </h1>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--pd-text-secondary)]">
-              The full interactive User guide (with sticky Table of Contents and live scroll-spy highlighting) arrives in Stage 4.
-            </p>
-            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {[
-                { key: 'Ctrl+K', desc: 'Find an item or run a command' },
-                { key: 'N', desc: 'Open New item pane' },
-                { key: 'L', desc: 'Jump straight into What happened?' },
-                { key: 'J / K', desc: 'Move selection down or up' },
-                { key: 'Ctrl+Enter', desc: 'Submit action log or new item' },
-                { key: 'Esc', desc: 'Cancel or return to today' },
-              ].map((row) => (
-                <div
-                  key={row.key}
-                  className="flex items-center justify-between rounded-lg border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-3.5 py-2 text-[12.5px]"
-                >
-                  <span className="text-[var(--pd-text-secondary)]">{row.desc}</span>
-                  <kbd className="font-mono-num rounded border border-[var(--pd-border)] bg-[var(--pd-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--pd-accent)]">
-                    {row.key}
-                  </kbd>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <UserGuideView />
       ) : settingsOpen ? (
-        <div className="flex-1 overflow-y-auto px-6 py-6">
-          <div className="mx-auto max-w-5xl">
-            <SettingsView
-              settings={settings}
-              knownTypes={knownTypes}
-              alerts={alerts}
-              objectCount={objects.length}
-              dbPath={dbPath}
-              testNotifyStatus={testNotifyStatus}
-              hasElectronBridge={Boolean(window.pulsedesk)}
-              onUpdateSettings={handleUpdateSettings}
-              onSetTypeColor={handleSetTypeColor}
-              onTestNotification={handleTestNotification}
-              onClose={() => setSubpage('today')}
-            />
-          </div>
+        <div className="flex-1 overflow-y-auto">
+          <SettingsView
+            settings={settings}
+            knownTypes={knownTypes}
+            typeItemCounts={typeItemCounts}
+            dbPath={dbPath}
+            testNotifyStatus={testNotifyStatus}
+            onUpdateSettings={handleUpdateSettings}
+            onSetTypeColor={handleSetTypeColor}
+            onTestNotification={handleTestNotification}
+            onOpenDataFolder={handleOpenDataFolder}
+          />
         </div>
       ) : (
         /* Stage 2 Split Master-Detail Workspace */

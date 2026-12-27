@@ -25,7 +25,32 @@ export const DEFAULT_SETTINGS: AppSettings = {
   viewMode: 'list',
   showTimeline: true,
   timelineMinimized: false,
+  workingHoursEnabled: true,
+  workingDays: [1, 2, 3, 4, 5],
+  workingHoursStart: '08:00',
+  workingHoursEnd: '18:00',
 };
+
+function sanitizeClockHHMM(value: string | undefined, fallback: string): string {
+  if (!value || !/^\d{2}:\d{2}$/.test(value)) return fallback;
+  const [h, m] = value.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    return fallback;
+  }
+  return value;
+}
+
+function sanitizeWorkingDays(value: unknown, fallback: number[]): number[] {
+  if (!Array.isArray(value)) return [...fallback];
+  const unique = Array.from(
+    new Set(
+      value
+        .map((n) => Number(n))
+        .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6)
+    )
+  ).sort((a, b) => a - b);
+  return unique;
+}
 
 const CURRENT_SCHEMA_VERSION = 3;
 
@@ -574,6 +599,18 @@ export class PulseDeskDB {
           ? 'board'
           : DEFAULT_SETTINGS.viewMode;
 
+    let parsedWorkingDays = [...DEFAULT_SETTINGS.workingDays];
+    if (map.has('workingDays')) {
+      try {
+        parsedWorkingDays = sanitizeWorkingDays(
+          JSON.parse(map.get('workingDays')!),
+          DEFAULT_SETTINGS.workingDays
+        );
+      } catch {
+        parsedWorkingDays = [...DEFAULT_SETTINGS.workingDays];
+      }
+    }
+
     return {
       defaultWatchdogMinutes: map.has('defaultWatchdogMinutes')
         ? Number(map.get('defaultWatchdogMinutes'))
@@ -596,6 +633,18 @@ export class PulseDeskDB {
       timelineMinimized: map.has('timelineMinimized')
         ? map.get('timelineMinimized') === 'true'
         : DEFAULT_SETTINGS.timelineMinimized,
+      workingHoursEnabled: map.has('workingHoursEnabled')
+        ? map.get('workingHoursEnabled') === 'true'
+        : DEFAULT_SETTINGS.workingHoursEnabled,
+      workingDays: parsedWorkingDays,
+      workingHoursStart: sanitizeClockHHMM(
+        map.get('workingHoursStart'),
+        DEFAULT_SETTINGS.workingHoursStart
+      ),
+      workingHoursEnd: sanitizeClockHHMM(
+        map.get('workingHoursEnd'),
+        DEFAULT_SETTINGS.workingHoursEnd
+      ),
     };
   }
 
@@ -618,6 +667,18 @@ export class PulseDeskDB {
         partial.viewMode === 'board' || partial.viewMode === 'list'
           ? partial.viewMode
           : current.viewMode,
+      workingDays:
+        partial.workingDays !== undefined
+          ? sanitizeWorkingDays(partial.workingDays, current.workingDays)
+          : current.workingDays,
+      workingHoursStart: sanitizeClockHHMM(
+        partial.workingHoursStart,
+        current.workingHoursStart
+      ),
+      workingHoursEnd: sanitizeClockHHMM(
+        partial.workingHoursEnd,
+        current.workingHoursEnd
+      ),
     };
 
     const entries: [string, string][] = [
@@ -630,6 +691,10 @@ export class PulseDeskDB {
       ['viewMode', merged.viewMode],
       ['showTimeline', String(Boolean(merged.showTimeline))],
       ['timelineMinimized', String(Boolean(merged.timelineMinimized))],
+      ['workingHoursEnabled', String(Boolean(merged.workingHoursEnabled))],
+      ['workingDays', JSON.stringify(merged.workingDays)],
+      ['workingHoursStart', merged.workingHoursStart],
+      ['workingHoursEnd', merged.workingHoursEnd],
     ];
 
     for (const [key, value] of entries) {

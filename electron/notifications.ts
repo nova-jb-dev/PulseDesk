@@ -25,6 +25,23 @@ export function buildNotificationContent(
   };
 }
 
+export function buildBatchNotificationContent(
+  alerts: OverdueAlert[]
+): { title: string; body: string } {
+  const count = alerts.length;
+  const previewNames = alerts.slice(0, 3).map((a) => a.title);
+  const remainder = count - previewNames.length;
+  const summary =
+    remainder > 0
+      ? `${previewNames.join(', ')}, and ${remainder} more`
+      : previewNames.join(', ');
+
+  return {
+    title: `${count} overdue follow-ups`,
+    body: summary,
+  };
+}
+
 export class NotificationDispatcher {
   private readonly iconPath?: string;
   private readonly onSelectObject?: (objectId: string) => void;
@@ -40,6 +57,17 @@ export class NotificationDispatcher {
     const { title, body } = buildNotificationContent(alert);
     return this.dispatch(title, body, settings, () => {
       this.onSelectObject?.(alert.objectId);
+    });
+  }
+
+  sendBatchDigest(alerts: OverdueAlert[], settings: AppSettings): boolean {
+    if (alerts.length === 0) return false;
+    if (alerts.length === 1) {
+      return this.sendOverdueAlert(alerts[0], settings);
+    }
+    const { title, body } = buildBatchNotificationContent(alerts);
+    return this.dispatch(title, body, settings, () => {
+      this.onSelectObject?.(alerts[0].objectId);
     });
   }
 

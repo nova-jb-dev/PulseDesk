@@ -112,6 +112,10 @@ describe('PulseDeskDB', () => {
     expect(initial.viewMode).toBe('list');
     expect(initial.showTimeline).toBe(true);
     expect(initial.timelineMinimized).toBe(false);
+    expect(initial.workingHoursEnabled).toBe(true);
+    expect(initial.workingDays).toEqual([1, 2, 3, 4, 5]);
+    expect(initial.workingHoursStart).toBe('08:00');
+    expect(initial.workingHoursEnd).toBe('18:00');
 
     const updated = db.updateSettings({
       defaultWatchdogMinutes: 120,
@@ -123,6 +127,10 @@ describe('PulseDeskDB', () => {
       viewMode: 'board',
       showTimeline: false,
       timelineMinimized: true,
+      workingHoursEnabled: false,
+      workingDays: [1, 2, 3, 4],
+      workingHoursStart: '09:00',
+      workingHoursEnd: '17:30',
     });
     expect(updated.defaultWatchdogMinutes).toBe(120);
     expect(updated.soundEnabled).toBe(false);
@@ -134,6 +142,10 @@ describe('PulseDeskDB', () => {
     expect(updated.viewMode).toBe('board');
     expect(updated.showTimeline).toBe(false);
     expect(updated.timelineMinimized).toBe(true);
+    expect(updated.workingHoursEnabled).toBe(false);
+    expect(updated.workingDays).toEqual([1, 2, 3, 4]);
+    expect(updated.workingHoursStart).toBe('09:00');
+    expect(updated.workingHoursEnd).toBe('17:30');
 
     const customObj = db.createObject({
       type: 'Incident',

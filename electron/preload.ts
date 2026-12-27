@@ -27,6 +27,7 @@ const api: PulseDeskAPI = {
   updateSettings: (partial: Partial<AppSettings>) =>
     ipcRenderer.invoke('pulsedesk:updateSettings', partial),
   testNotification: () => ipcRenderer.invoke('pulsedesk:testNotification'),
+  openDataFolder: () => ipcRenderer.invoke('pulsedesk:openDataFolder'),
 
   onStateChanged: (callback: (payload: PulseDeskStatePayload) => void) => {
     const listener = (

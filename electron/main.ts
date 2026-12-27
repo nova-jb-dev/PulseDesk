@@ -7,6 +7,7 @@ import {
   Menu,
   nativeImage,
   nativeTheme,
+  shell,
   Tray,
 } from 'electron';
 import { PulseDeskDB } from './db';
@@ -358,6 +359,16 @@ function registerIpcHandlers(): void {
     return notifier.sendTest(db.getSettings());
   });
 
+  ipcMain.handle('pulsedesk:openDataFolder', () => {
+    if (!db) return;
+    const dbFile = db.getDbPath();
+    if (fs.existsSync(dbFile)) {
+      shell.showItemInFolder(dbFile);
+    } else {
+      void shell.openPath(path.dirname(dbFile));
+    }
+  });
+
   ipcMain.handle('pulsedesk:windowMinimize', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.minimize();
@@ -429,6 +440,9 @@ if (gotSingleInstanceLock) {
       {
         onNotify: (alert, settings) => {
           notifier?.sendOverdueAlert(alert, settings);
+        },
+        onNotifyBatch: (batchAlerts, settings) => {
+          notifier?.sendBatchDigest(batchAlerts, settings);
         },
         onSync: (alerts) => {
           updateTrayAndTaskbar(alerts);

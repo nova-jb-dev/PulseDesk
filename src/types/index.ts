@@ -139,6 +139,10 @@ export interface AppSettings {
   viewMode: ViewMode;
   showTimeline: boolean;
   timelineMinimized: boolean;
+  workingHoursEnabled: boolean;
+  workingDays: number[];
+  workingHoursStart: string;
+  workingHoursEnd: string;
 }
 
 export interface CreateObjectInput {
@@ -192,6 +196,7 @@ export interface PulseDeskAPI {
   addActionLog: (input: CreateActionLogInput) => Promise<{ object: WorkObject; log: ActionLog }>;
   updateSettings: (partial: Partial<AppSettings>) => Promise<AppSettings>;
   testNotification: () => Promise<{ ok: boolean; method: string; error?: string }>;
+  openDataFolder: () => Promise<void>;
   onStateChanged: (callback: (payload: PulseDeskStatePayload) => void) => () => void;
   onFocusObject: (callback: (objectId: string) => void) => () => void;
   platform: string;
