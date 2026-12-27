@@ -169,12 +169,17 @@ export default function App() {
     const unsubState = window.pulsedesk.onStateChanged((payload) => {
       applyPayload(payload);
     });
-    const unsubFocus = window.pulsedesk.onFocusObject((objectId) => {
+    const unsubFocus = window.pulsedesk.onFocusObject((objectId, shouldFocusLog) => {
       setSubpage('today');
       setCommandPaletteOpen(false);
       setSelectedId(objectId);
       setRightPaneMode('detail');
       setBoardPaneOpen(true);
+      if (shouldFocusLog) {
+        setTimeout(() => {
+          logInputRef.current?.focus();
+        }, 60);
+      }
     });
     const unsubMaximized = window.pulsedesk.onWindowMaximizedChanged((max) => {
       setIsMaximized(max);

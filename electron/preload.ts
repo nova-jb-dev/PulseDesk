@@ -5,6 +5,7 @@ import type {
   CreateObjectInput,
   PulseDeskAPI,
   PulseDeskStatePayload,
+  ToastNotificationPayload,
   UpdateObjectInput,
 } from '../src/types';
 
@@ -18,6 +19,8 @@ const api: PulseDeskAPI = {
     ipcRenderer.invoke('pulsedesk:deleteObject', id),
   snoozeObject: (id: string, minutes: number) =>
     ipcRenderer.invoke('pulsedesk:snoozeObject', id, minutes),
+  snoozeBatch: (ids: string[], minutes: number) =>
+    ipcRenderer.invoke('pulsedesk:snoozeBatch', ids, minutes),
   closeObject: (id: string) =>
     ipcRenderer.invoke('pulsedesk:closeObject', id),
   getActionLogs: (objectId: string) =>
@@ -28,6 +31,11 @@ const api: PulseDeskAPI = {
     ipcRenderer.invoke('pulsedesk:updateSettings', partial),
   testNotification: () => ipcRenderer.invoke('pulsedesk:testNotification'),
   openDataFolder: () => ipcRenderer.invoke('pulsedesk:openDataFolder'),
+  openMainWindow: (objectId?: string, focusLog?: boolean) =>
+    ipcRenderer.invoke('pulsedesk:openMainWindow', objectId, focusLog),
+  hideTrayWindow: () => ipcRenderer.invoke('pulsedesk:hideTrayWindow'),
+  dismissToast: () => ipcRenderer.invoke('pulsedesk:dismissToast'),
+  getPendingToast: () => ipcRenderer.invoke('pulsedesk:getPendingToast'),
 
   onStateChanged: (callback: (payload: PulseDeskStatePayload) => void) => {
     const listener = (
@@ -42,16 +50,35 @@ const api: PulseDeskAPI = {
     };
   },
 
-  onFocusObject: (callback: (objectId: string) => void) => {
+  onFocusObject: (
+    callback: (objectId: string, focusLog?: boolean) => void
+  ) => {
     const listener = (
       _event: Electron.IpcRendererEvent,
-      objectId: string
+      payload: string | { objectId: string; focusLog?: boolean }
     ) => {
-      callback(objectId);
+      if (typeof payload === 'string') {
+        callback(payload, false);
+      } else if (payload && typeof payload.objectId === 'string') {
+        callback(payload.objectId, Boolean(payload.focusLog));
+      }
     };
     ipcRenderer.on('pulsedesk:focusObject', listener);
     return () => {
       ipcRenderer.removeListener('pulsedesk:focusObject', listener);
+    };
+  },
+
+  onToastPayload: (callback: (payload: ToastNotificationPayload) => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      payload: ToastNotificationPayload
+    ) => {
+      callback(payload);
+    };
+    ipcRenderer.on('pulsedesk:toastPayload', listener);
+    return () => {
+      ipcRenderer.removeListener('pulsedesk:toastPayload', listener);
     };
   },
 

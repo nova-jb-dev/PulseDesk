@@ -185,20 +185,37 @@ export interface PulseDeskStatePayload {
   dbPath: string;
 }
 
+export interface ToastNotificationPayload {
+  id: string;
+  kind: 'single' | 'batch' | 'test';
+  objectId?: string;
+  objectIds?: string[];
+  title: string;
+  body: string;
+  soundEnabled: boolean;
+  themeMode: ThemeMode;
+}
+
 export interface PulseDeskAPI {
   getState: () => Promise<PulseDeskStatePayload>;
   createObject: (input: CreateObjectInput) => Promise<WorkObject>;
   updateObject: (input: UpdateObjectInput) => Promise<WorkObject>;
   deleteObject: (id: string) => Promise<void>;
   snoozeObject: (id: string, minutes: number) => Promise<WorkObject>;
+  snoozeBatch: (ids: string[], minutes: number) => Promise<void>;
   closeObject: (id: string) => Promise<WorkObject>;
   getActionLogs: (objectId: string) => Promise<ActionLog[]>;
   addActionLog: (input: CreateActionLogInput) => Promise<{ object: WorkObject; log: ActionLog }>;
   updateSettings: (partial: Partial<AppSettings>) => Promise<AppSettings>;
   testNotification: () => Promise<{ ok: boolean; method: string; error?: string }>;
   openDataFolder: () => Promise<void>;
+  openMainWindow: (objectId?: string, focusLog?: boolean) => Promise<void>;
+  hideTrayWindow: () => Promise<void>;
+  dismissToast: () => Promise<void>;
+  getPendingToast: () => Promise<ToastNotificationPayload | null>;
   onStateChanged: (callback: (payload: PulseDeskStatePayload) => void) => () => void;
-  onFocusObject: (callback: (objectId: string) => void) => () => void;
+  onFocusObject: (callback: (objectId: string, focusLog?: boolean) => void) => () => void;
+  onToastPayload: (callback: (payload: ToastNotificationPayload) => void) => () => void;
   platform: string;
   windowMinimize: () => Promise<void>;
   windowToggleMaximize: () => Promise<boolean>;

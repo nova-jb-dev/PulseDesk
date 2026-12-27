@@ -476,6 +476,14 @@ export class PulseDeskDB {
     return rows.map((r) => this.mapActionLogRow(r));
   }
 
+  getLatestActionLog(objectId: string): ActionLog | null {
+    const row = this.queryOne(
+      `SELECT * FROM action_logs WHERE object_id = ? ORDER BY timestamp DESC LIMIT 1`,
+      [objectId]
+    );
+    return row ? this.mapActionLogRow(row) : null;
+  }
+
   addActionLog(
     input: CreateActionLogInput,
     now: Date = new Date()

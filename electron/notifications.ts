@@ -1,27 +1,51 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { Notification } from 'electron';
-import type { AppSettings, OverdueAlert } from '../src/types';
+import type {
+  ActionLog,
+  AppSettings,
+  OverdueAlert,
+  ToastNotificationPayload,
+  WorkObject,
+} from '../src/types';
 
 const activeNotifications = new Set<Notification>();
 
+export interface NotificationContext {
+  object?: WorkObject | null;
+  latestLog?: ActionLog | null;
+}
+
 export interface NotificationDispatcherOptions {
   iconPath?: string;
-  onSelectObject?: (objectId: string) => void;
+  onSelectObject?: (objectId: string, focusLog?: boolean) => void;
+  onShowCustomToast?: (payload: ToastNotificationPayload) => boolean;
   onFallbackBalloon?: (title: string, content: string) => void;
 }
 
 export function buildNotificationContent(
-  alert: OverdueAlert
+  alert: OverdueAlert,
+  context?: NotificationContext
 ): { title: string; body: string } {
-  const statusTag =
+  const clientName = context?.object?.client?.trim() ?? '';
+  const leadSentence =
     alert.reason === 'due'
-      ? `${alert.type} · Follow-Up Due`
-      : `${alert.type} · Idle Watchdog`;
+      ? clientName
+        ? `Follow-up due for ${clientName}.`
+        : 'Follow-up due.'
+      : clientName
+        ? `No recent update for ${clientName}.`
+        : 'No recent update.';
 
-  // Put the full object title in the Toast header so Windows never truncates it behind a prefix
+  const lastSummary = context?.latestLog?.summary?.trim() ?? '';
+  const body = lastSummary
+    ? `${leadSentence} Last time: ${lastSummary}`
+    : `${leadSentence} ${alert.type} · ${alert.reason === 'due' ? 'Follow-Up Due' : 'Idle Watchdog'} — ${alert.message}`;
+
+  // Put the full object title in the Toast header so nothing truncates it behind a prefix
   return {
     title: alert.title,
-    body: `${statusTag}\n${alert.message}`,
+    body,
   };
 }
 
@@ -44,19 +68,38 @@ export function buildBatchNotificationContent(
 
 export class NotificationDispatcher {
   private readonly iconPath?: string;
-  private readonly onSelectObject?: (objectId: string) => void;
+  private readonly onSelectObject?: (objectId: string, focusLog?: boolean) => void;
+  private readonly onShowCustomToast?: (payload: ToastNotificationPayload) => boolean;
   private readonly onFallbackBalloon?: (title: string, content: string) => void;
 
   constructor(options: NotificationDispatcherOptions = {}) {
     this.iconPath = options.iconPath;
     this.onSelectObject = options.onSelectObject;
+    this.onShowCustomToast = options.onShowCustomToast;
     this.onFallbackBalloon = options.onFallbackBalloon;
   }
 
-  sendOverdueAlert(alert: OverdueAlert, settings: AppSettings): boolean {
-    const { title, body } = buildNotificationContent(alert);
-    return this.dispatch(title, body, settings, () => {
-      this.onSelectObject?.(alert.objectId);
+  sendOverdueAlert(
+    alert: OverdueAlert,
+    settings: AppSettings,
+    context?: NotificationContext
+  ): boolean {
+    const { title, body } = buildNotificationContent(alert, context);
+    if (this.onShowCustomToast) {
+      const shown = this.onShowCustomToast({
+        id: crypto.randomUUID(),
+        kind: 'single',
+        objectId: alert.objectId,
+        title,
+        body,
+        soundEnabled: settings.soundEnabled,
+        themeMode: settings.themeMode,
+      });
+      if (shown) return true;
+    }
+
+    return this.dispatchNative(title, body, settings, () => {
+      this.onSelectObject?.(alert.objectId, true);
     });
   }
 
@@ -66,15 +109,43 @@ export class NotificationDispatcher {
       return this.sendOverdueAlert(alerts[0], settings);
     }
     const { title, body } = buildBatchNotificationContent(alerts);
-    return this.dispatch(title, body, settings, () => {
-      this.onSelectObject?.(alerts[0].objectId);
+    if (this.onShowCustomToast) {
+      const shown = this.onShowCustomToast({
+        id: crypto.randomUUID(),
+        kind: 'batch',
+        objectId: alerts[0].objectId,
+        objectIds: alerts.map((a) => a.objectId),
+        title,
+        body,
+        soundEnabled: settings.soundEnabled,
+        themeMode: settings.themeMode,
+      });
+      if (shown) return true;
+    }
+
+    return this.dispatchNative(title, body, settings, () => {
+      this.onSelectObject?.(alerts[0].objectId, false);
     });
   }
 
   sendTest(settings: AppSettings): { ok: boolean; method: string; error?: string } {
-    const title = 'PulseDesk Notification Test — Full Object Name Preview';
+    const title = 'VPN drops every few minutes';
     const body =
-      'Ticket #1042 · Follow-Up Due\nWindows desktop notifications are active and ready.';
+      'Follow-up due for Harbour Dental. Last time: Priya says it drops when the card machine is used.';
+
+    if (this.onShowCustomToast) {
+      const shown = this.onShowCustomToast({
+        id: crypto.randomUUID(),
+        kind: 'test',
+        title,
+        body,
+        soundEnabled: settings.soundEnabled,
+        themeMode: settings.themeMode,
+      });
+      if (shown) {
+        return { ok: true, method: 'PulseDesk notification' };
+      }
+    }
 
     if (!Notification.isSupported()) {
       if (this.onFallbackBalloon) {
@@ -84,11 +155,11 @@ export class NotificationDispatcher {
       return { ok: false, method: 'none', error: 'OS notifications not supported' };
     }
 
-    this.dispatch(title, body, settings);
+    this.dispatchNative(title, body, settings);
     return { ok: true, method: 'toast' };
   }
 
-  private dispatch(
+  private dispatchNative(
     title: string,
     body: string,
     settings: AppSettings,

@@ -95,6 +95,11 @@
     overflow: hidden;
   }
 
+  html.transparent-window,
+  body.transparent-window {
+    background-color: transparent !important;
+  }
+
   h1,
   h2,
   h3,
