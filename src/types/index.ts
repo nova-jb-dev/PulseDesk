@@ -194,6 +194,7 @@ export interface PulseDeskAPI {
   testNotification: () => Promise<{ ok: boolean; method: string; error?: string }>;
   onStateChanged: (callback: (payload: PulseDeskStatePayload) => void) => () => void;
   onFocusObject: (callback: (objectId: string) => void) => () => void;
+  platform: string;
   windowMinimize: () => Promise<void>;
   windowToggleMaximize: () => Promise<boolean>;
   windowClose: () => Promise<void>;

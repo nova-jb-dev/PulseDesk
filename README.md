@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="assets/icon.png" alt="PulseDesk Icon" width="64" align="absmiddle" />
+</p>
+
 # PulseDesk
 
 A fast, open-source, local-first Windows desktop work object & follow-up watchdog tracker by **Brackley Dev** — built with **Electron**, **React**, **TypeScript**, and embedded **SQLite** (`sql.js`), and packaged as both a Windows Installer (`PulseDesk-Setup.exe`) and a portable standalone `.exe` (`PulseDesk.exe`).

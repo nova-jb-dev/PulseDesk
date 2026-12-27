@@ -237,22 +237,25 @@ function blendPixel(rgba, size, x, y, r, g, b, a) {
 
 function overlayAlertBadge(baseRgba, size) {
   const rgba = Buffer.from(baseRgba);
-  const bx = size * 0.78;
-  const by = size * 0.22;
-  const br = size * 0.21;
-  const ringWidth = Math.max(1.2, size * 0.045);
+  // In the new PulseDesk mark (viewBox 0..96 with translate(-1.88,-4.603) scale(1.0681)),
+  // the top-right pulse circle sits at cx=79.295/96 (~0.826), cy=16.759/96 (~0.175), r=14.419/96 (~0.150).
+  // Recolor that pulse circle to warm amber (#F5B22B) for overdue tray/taskbar alerts.
+  const bx = size * 0.826;
+  const by = size * 0.175;
+  const br = size * 0.162;
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const d = Math.hypot(x + 0.5 - bx, y + 0.5 - by);
-      const cov = br + 0.6 - d;
+      const cov = br + 0.65 - d;
       if (cov > 0) {
+        const idx = (y * size + x) * 4;
         const a = Math.min(1, cov) * 255;
-        if (d > br - ringWidth) {
-          blendPixel(rgba, size, x, y, 255, 255, 255, a);
-        } else {
-          blendPixel(rgba, size, x, y, 244, 63, 94, a); // rose-500 (#F43F5E)
-        }
+        // Replace existing teal dot pixels cleanly with amber (#F5B22B)
+        rgba[idx] = 245;
+        rgba[idx + 1] = 178;
+        rgba[idx + 2] = 43;
+        rgba[idx + 3] = Math.max(rgba[idx + 3], Math.round(a));
       }
     }
   }

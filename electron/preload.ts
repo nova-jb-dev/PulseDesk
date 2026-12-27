@@ -54,6 +54,7 @@ const api: PulseDeskAPI = {
     };
   },
 
+  platform: process.platform,
   windowMinimize: () => ipcRenderer.invoke('pulsedesk:windowMinimize'),
   windowToggleMaximize: () => ipcRenderer.invoke('pulsedesk:windowToggleMaximize'),
   windowClose: () => ipcRenderer.invoke('pulsedesk:windowClose'),

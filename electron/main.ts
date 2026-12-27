@@ -77,11 +77,33 @@ function applyStartupSetting(enabled: boolean): void {
   }
 }
 
-function resolveWindowBackgroundColor(mode: AppSettings['themeMode']): string {
-  const isLight =
+function isLightTheme(mode: AppSettings['themeMode']): boolean {
+  return (
     mode === 'light' ||
-    (mode === 'system' && !nativeTheme.shouldUseDarkColors);
-  return isLight ? '#F7F9FC' : '#0B101B';
+    (mode === 'system' && !nativeTheme.shouldUseDarkColors)
+  );
+}
+
+function resolveWindowBackgroundColor(mode: AppSettings['themeMode']): string {
+  return isLightTheme(mode) ? '#F7F9FC' : '#0B101B';
+}
+
+function resolveTitleBarOverlay(mode: AppSettings['themeMode']): {
+  color: string;
+  symbolColor: string;
+  height: number;
+} {
+  return isLightTheme(mode)
+    ? { color: '#FFFFFF', symbolColor: '#475569', height: 47 }
+    : { color: '#090E18', symbolColor: '#94A3B8', height: 47 };
+}
+
+function syncWindowTheme(mode: AppSettings['themeMode']): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.setBackgroundColor(resolveWindowBackgroundColor(mode));
+  if (process.platform === 'win32') {
+    mainWindow.setTitleBarOverlay(resolveTitleBarOverlay(mode));
+  }
 }
 
 function loadNativeImage(filename: string): Electron.NativeImage {
@@ -209,7 +231,10 @@ function createMainWindow(): void {
     minWidth: 960,
     minHeight: 620,
     title: 'PulseDesk',
-    frame: false,
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'win32'
+      ? { titleBarOverlay: resolveTitleBarOverlay(initialTheme) }
+      : {}),
     backgroundColor: resolveWindowBackgroundColor(initialTheme),
     icon: icon.isEmpty() ? undefined : icon,
     autoHideMenuBar: true,
@@ -320,8 +345,8 @@ function registerIpcHandlers(): void {
       if (partial.launchAtStartup !== undefined) {
         applyStartupSetting(updated.launchAtStartup);
       }
-      if (partial.themeMode !== undefined && mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.setBackgroundColor(resolveWindowBackgroundColor(updated.themeMode));
+      if (partial.themeMode !== undefined) {
+        syncWindowTheme(updated.themeMode);
       }
       scheduler?.tick();
       broadcastState();
@@ -424,6 +449,12 @@ if (gotSingleInstanceLock) {
     registerIpcHandlers();
     createTray();
     createMainWindow();
+    nativeTheme.on('updated', () => {
+      const mode = db?.getSettings().themeMode ?? 'dark';
+      if (mode === 'system') {
+        syncWindowTheme(mode);
+      }
+    });
     scheduler.start();
     broadcastState();
   });

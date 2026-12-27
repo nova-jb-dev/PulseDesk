@@ -528,12 +528,14 @@ export default function App() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--pd-canvas)] text-[var(--pd-text)]">
-      {/* Stage 1 Custom Frameless Top Bar */}
+      {/* Stage 1 Custom Top Bar */}
       <TopBar
         subpage={subpage}
         isMaximized={isMaximized}
+        hasOverdue={kpiSummary.overdue > 0}
         searchQuery={searchQuery}
         hasElectronWindow={Boolean(window.pulsedesk)}
+        usesNativeTitleBarOverlay={window.pulsedesk?.platform === 'win32'}
         onNavigateToday={() => setSubpage('today')}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onNewItem={() => {
