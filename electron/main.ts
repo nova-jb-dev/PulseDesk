@@ -146,16 +146,13 @@ function updateTrayAndTaskbar(alerts: OverdueAlert[]): void {
   }
 
   if (mainWindow && !mainWindow.isDestroyed()) {
+    const windowIcon = loadNativeImage(count > 0 ? 'icon-alert.png' : 'icon.png');
+    if (!windowIcon.isEmpty()) {
+      mainWindow.setIcon(windowIcon);
+    }
     if (process.platform === 'win32') {
-      if (count > 0) {
-        const badgeImg = loadNativeImage('tray-alert.png');
-        mainWindow.setOverlayIcon(
-          badgeImg.isEmpty() ? null : badgeImg,
-          `${count} overdue alert${count === 1 ? '' : 's'}`
-        );
-      } else {
-        mainWindow.setOverlayIcon(null, '');
-      }
+      // Clear any taskbar overlay so the single live window icon (with amber pulse dot) stays crisp
+      mainWindow.setOverlayIcon(null, '');
     }
     mainWindow.setTitle(
       count > 0 ? `(${count} Overdue) PulseDesk` : 'PulseDesk'

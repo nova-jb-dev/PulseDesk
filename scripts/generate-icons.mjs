@@ -303,11 +303,13 @@ const sourceBuffer = fs.readFileSync(SOURCE_ICON_PATH);
 const { width: srcW, height: srcH, rgba: srcRgba } = decodePngRgba(sourceBuffer);
 
 const icon256Rgba = resizeRgba(srcRgba, srcW, srcH, 256);
+const iconAlert256Rgba = overlayAlertBadge(icon256Rgba, 256);
 const icon64Rgba = resizeRgba(srcRgba, srcW, srcH, 64);
 const tray32Rgba = resizeRgba(srcRgba, srcW, srcH, 32);
 const trayAlert32Rgba = overlayAlertBadge(tray32Rgba, 32);
 
 const iconPng256 = encodePng(256, 256, icon256Rgba);
+const iconAlertPng256 = encodePng(256, 256, iconAlert256Rgba);
 const iconPng64 = encodePng(64, 64, icon64Rgba);
 const trayNormal32 = encodePng(32, 32, tray32Rgba);
 const trayAlert32 = encodePng(32, 32, trayAlert32Rgba);
@@ -322,6 +324,7 @@ const icoBuffer = fs.existsSync(SOURCE_ICO_PATH)
     );
 
 fs.writeFileSync(path.join(ASSETS_DIR, 'icon.png'), iconPng256);
+fs.writeFileSync(path.join(ASSETS_DIR, 'icon-alert.png'), iconAlertPng256);
 fs.writeFileSync(path.join(ASSETS_DIR, 'tray-normal.png'), trayNormal32);
 fs.writeFileSync(path.join(ASSETS_DIR, 'tray-alert.png'), trayAlert32);
 fs.writeFileSync(path.join(ASSETS_DIR, 'icon.ico'), icoBuffer);
@@ -329,5 +332,5 @@ fs.writeFileSync(path.join(SRC_ASSETS_DIR, 'icon.png'), iconPng256);
 fs.writeFileSync(path.join(PUBLIC_DIR, 'icon.png'), iconPng64);
 
 console.log(
-  'Generated PulseDesk icons from assets/logo-source.png: assets/icon.png, assets/icon.ico, assets/tray-normal.png, assets/tray-alert.png, src/assets/icon.png, public/icon.png'
+  'Generated PulseDesk icons from assets/logo-source.png: assets/icon.png, assets/icon-alert.png, assets/icon.ico, assets/tray-normal.png, assets/tray-alert.png, src/assets/icon.png, public/icon.png'
 );

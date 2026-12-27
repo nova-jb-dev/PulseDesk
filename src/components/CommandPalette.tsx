@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlarmClock,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
   LayoutGrid,
   List,
   Moon,
+  PenLine,
   Plus,
-  PlusCircle,
   Search,
-  Settings,
+  SlidersHorizontal,
   Sun,
 } from 'lucide-react';
 import {
@@ -16,28 +21,35 @@ import {
   type ViewMode,
   type WorkObject,
 } from '../types';
-import { formatDurationMs } from '../utils/time';
-import { computeObjectUrgency } from '../utils/urgency';
+import {
+  formatCalmTiming,
+  formatObjectSubtitle,
+  groupObjectsByHorizon,
+} from '../utils/grouping';
 
 interface CommandPaletteProps {
   open: boolean;
   objects: WorkObject[];
   alertMap: Map<string, OverdueAlert>;
   typeColors: Record<string, string>;
-  defaultWatchdogMinutes: number;
   nowMs: number;
   resolvedTheme: 'dark' | 'light';
   viewMode: ViewMode;
+  showTimeline: boolean;
+  timelineMinimized: boolean;
   selectedObjectId: string | null;
   overdueCount: number;
   onClose: () => void;
   onSelectObject: (id: string) => void;
-  onQuickLog: (id: string) => void;
-  onNewObject: () => void;
+  onFocusLog: (id: string) => void;
+  onNewItem: () => void;
   onSnoozeAllOverdue: (minutes: number) => void;
   onToggleTheme: () => void;
   onToggleViewMode: () => void;
+  onToggleTimelineMinimized: () => void;
+  onToggleTimelineVisible: () => void;
   onOpenSettings: () => void;
+  onOpenGuide: () => void;
 }
 
 type PaletteEntry =
@@ -56,20 +68,24 @@ export function CommandPalette({
   objects,
   alertMap,
   typeColors,
-  defaultWatchdogMinutes,
   nowMs,
   resolvedTheme,
   viewMode,
+  showTimeline,
+  timelineMinimized,
   selectedObjectId,
   overdueCount,
   onClose,
   onSelectObject,
-  onQuickLog,
-  onNewObject,
+  onFocusLog,
+  onNewItem,
   onSnoozeAllOverdue,
   onToggleTheme,
   onToggleViewMode,
+  onToggleTimelineMinimized,
+  onToggleTimelineVisible,
   onOpenSettings,
+  onOpenGuide,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -87,30 +103,49 @@ export function CommandPalette({
 
   const matchingObjects = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = objects.filter((obj) => {
-      if (!q) return obj.status !== 'Closed';
-      return (
+
+    if (!q) {
+      const openOnly = objects.filter((o) => o.status !== 'Closed');
+      return groupObjectsByHorizon(openOnly, alertMap, nowMs)
+        .flatMap((g) => g.items)
+        .slice(0, 6);
+    }
+
+    // Search across ALL items (including Closed) so nothing is ever hidden
+    const matched = objects.filter(
+      (obj) =>
         obj.title.toLowerCase().includes(q) ||
         obj.client.toLowerCase().includes(q) ||
         obj.type.toLowerCase().includes(q) ||
-        obj.description.toLowerCase().includes(q)
-      );
-    });
-    return list.slice(0, 6);
-  }, [objects, query]);
+        obj.description.toLowerCase().includes(q) ||
+        obj.status.toLowerCase().includes(q)
+    );
+
+    const openMatches = groupObjectsByHorizon(
+      matched.filter((o) => o.status !== 'Closed'),
+      alertMap,
+      nowMs
+    ).flatMap((g) => g.items);
+
+    const closedMatches = matched
+      .filter((o) => o.status === 'Closed')
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+
+    return [...openMatches, ...closedMatches].slice(0, 8);
+  }, [objects, alertMap, nowMs, query]);
 
   const quickActions = useMemo(() => {
     const targetId = selectedObjectId ?? matchingObjects[0]?.id ?? null;
     const actions: Extract<PaletteEntry, { kind: 'action' }>[] = [
       {
         kind: 'action',
-        id: 'new-object',
-        label: 'Create New Work Object',
+        id: 'new-item',
+        label: 'New item',
         shortcut: 'N',
         icon: Plus,
         run: () => {
           onClose();
-          onNewObject();
+          onNewItem();
         },
       },
     ];
@@ -118,13 +153,13 @@ export function CommandPalette({
     if (targetId) {
       actions.push({
         kind: 'action',
-        id: 'quick-log',
-        label: 'Quick Action Log on Selected Object',
+        id: 'log-update',
+        label: 'Log update on selected item',
         shortcut: 'L',
-        icon: PlusCircle,
+        icon: PenLine,
         run: () => {
           onClose();
-          onQuickLog(targetId);
+          onFocusLog(targetId);
         },
       });
     }
@@ -133,7 +168,7 @@ export function CommandPalette({
       actions.push({
         kind: 'action',
         id: 'snooze-overdue',
-        label: `Snooze ${overdueCount} Overdue Alert${overdueCount === 1 ? '' : 's'} by +15m`,
+        label: `Snooze all ${overdueCount} overdue by 15 min`,
         icon: AlarmClock,
         run: () => {
           onClose();
@@ -142,14 +177,53 @@ export function CommandPalette({
       });
     }
 
+    actions.push({
+      kind: 'action',
+      id: 'toggle-view',
+      label:
+        viewMode === 'board'
+          ? 'Switch to List view'
+          : 'Switch to Board view',
+      icon: viewMode === 'board' ? List : LayoutGrid,
+      run: () => {
+        onToggleViewMode();
+        onClose();
+      },
+    });
+
+    if (showTimeline) {
+      actions.push({
+        kind: 'action',
+        id: 'toggle-timeline-min',
+        label: timelineMinimized
+          ? 'Expand day timeline'
+          : 'Minimise day timeline',
+        icon: timelineMinimized ? ChevronDown : ChevronUp,
+        run: () => {
+          onToggleTimelineMinimized();
+          onClose();
+        },
+      });
+    }
+
     actions.push(
+      {
+        kind: 'action',
+        id: 'toggle-timeline-vis',
+        label: showTimeline ? 'Hide day timeline' : 'Show day timeline',
+        icon: showTimeline ? EyeOff : Eye,
+        run: () => {
+          onToggleTimelineVisible();
+          onClose();
+        },
+      },
       {
         kind: 'action',
         id: 'toggle-theme',
         label:
           resolvedTheme === 'dark'
-            ? 'Switch to Light Mode (Daylight Desk)'
-            : 'Switch to Dark Mode (Carbon Teal)',
+            ? 'Switch to Light theme'
+            : 'Switch to Dark theme',
         icon: resolvedTheme === 'dark' ? Sun : Moon,
         run: () => {
           onToggleTheme();
@@ -158,25 +232,22 @@ export function CommandPalette({
       },
       {
         kind: 'action',
-        id: 'toggle-view',
-        label:
-          viewMode === 'board'
-            ? 'Switch to List View'
-            : 'Switch to Board View',
-        icon: viewMode === 'board' ? List : LayoutGrid,
+        id: 'open-settings',
+        label: 'Open Settings',
+        icon: SlidersHorizontal,
         run: () => {
-          onToggleViewMode();
           onClose();
+          onOpenSettings();
         },
       },
       {
         kind: 'action',
-        id: 'open-settings',
-        label: 'Open Watchdog & Desktop Settings',
-        icon: Settings,
+        id: 'open-guide',
+        label: 'Open User guide',
+        icon: BookOpen,
         run: () => {
           onClose();
-          onOpenSettings();
+          onOpenGuide();
         },
       }
     );
@@ -187,16 +258,21 @@ export function CommandPalette({
   }, [
     matchingObjects,
     onClose,
-    onNewObject,
+    onFocusLog,
+    onNewItem,
+    onOpenGuide,
     onOpenSettings,
-    onQuickLog,
     onSnoozeAllOverdue,
     onToggleTheme,
+    onToggleTimelineMinimized,
+    onToggleTimelineVisible,
     onToggleViewMode,
     overdueCount,
     query,
     resolvedTheme,
     selectedObjectId,
+    showTimeline,
+    timelineMinimized,
     viewMode,
   ]);
 
@@ -252,19 +328,19 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-4 pt-20 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-16 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Command palette"
+        aria-label="Find an item or run a command"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl overflow-hidden rounded-3xl border border-[var(--pd-border)] bg-[var(--pd-surface)] shadow-[var(--pd-shadow-float)]"
+        className="w-full max-w-[560px] overflow-hidden rounded-xl border border-[var(--pd-border-strong)] bg-[var(--pd-surface)] shadow-[var(--pd-shadow-float)]"
       >
-        {/* Search Input Header */}
-        <div className="flex items-center gap-3 border-b border-[var(--pd-border)] px-5 py-3.5">
-          <Search className="h-4 w-4 shrink-0 text-[var(--pd-accent)]" />
+        {/* Search Header */}
+        <div className="flex items-center gap-3 border-b border-[var(--pd-border)] px-4 py-3">
+          <Search className="h-4 w-4 shrink-0 text-[var(--pd-text-muted)]" />
           <input
             ref={inputRef}
             type="text"
@@ -273,46 +349,32 @@ export function CommandPalette({
               setQuery(e.target.value);
               setActiveIndex(0);
             }}
-            placeholder="Jump to work object or run a command..."
-            className="min-w-0 flex-1 bg-transparent text-sm text-[var(--pd-text)] placeholder:text-[var(--pd-text-muted)] focus:outline-none"
+            placeholder="Find an item or run a command"
+            className="min-w-0 flex-1 bg-transparent text-[14px] text-[var(--pd-text)] placeholder:text-[var(--pd-text-muted)] focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
-            className="font-mono-num rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--pd-text-muted)] transition hover:text-[var(--pd-text)]"
+            className="font-mono-num rounded border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--pd-text-muted)] transition hover:text-[var(--pd-text)]"
           >
-            ESC
+            Esc
           </button>
         </div>
 
-        {/* Results & Actions */}
-        <div className="max-h-[420px] overflow-y-auto p-3">
+        {/* Results */}
+        <div className="max-h-[440px] overflow-y-auto p-2">
           {matchingObjects.length > 0 && (
-            <div className="mb-3">
-              <div className="mb-1.5 flex items-center justify-between px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--pd-text-muted)]">
-                <span>Matching Work Objects</span>
-                <span className="font-mono-num">
-                  {matchingObjects.length} shown
-                </span>
+            <div className="mb-2">
+              <div className="flex items-center justify-between px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--pd-text-muted)]">
+                <span>{query.trim() ? 'Items (open & closed)' : 'Items'}</span>
+                <span className="font-mono-num">{matchingObjects.length}</span>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {matchingObjects.map((obj, idx) => {
                   const active = activeIndex === idx;
-                  const accent = resolveObjectColor(obj.type, obj.customColor, typeColors);
-                  const urgency = computeObjectUrgency(
-                    obj,
-                    alertMap.get(obj.id),
-                    defaultWatchdogMinutes,
-                    nowMs
-                  );
-                  const urgencyPill =
-                    urgency.trafficLight === 'red'
-                      ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                      : urgency.trafficLight === 'amber'
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : urgency.trafficLight === 'green'
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                          : 'bg-[var(--pd-surface-subtle)] text-[var(--pd-text-muted)]';
+                  const typeColor = resolveObjectColor(obj.type, null, typeColors);
+                  const timing = formatCalmTiming(obj, alertMap.get(obj.id), nowMs);
+                  const subtitle = formatObjectSubtitle(obj);
 
                   return (
                     <button
@@ -323,42 +385,39 @@ export function CommandPalette({
                         onClose();
                         onSelectObject(obj.id);
                       }}
-                      className={`flex w-full items-center justify-between gap-2.5 rounded-2xl px-3 py-2 text-left transition ${
+                      className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left transition ${
                         active
                           ? 'bg-[var(--pd-accent-soft)] ring-1 ring-[var(--pd-accent-border)]'
-                          : 'hover:bg-[var(--pd-surface-subtle)]'
+                          : 'hover:bg-[var(--pd-surface-hover)]/70'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span
-                          style={{
-                            backgroundColor: `${accent}1A`,
-                            color: accent,
-                          }}
-                          className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                        >
-                          {obj.type}
-                        </span>
-                        <span className="truncate text-xs font-semibold text-[var(--pd-text)]">
-                          {obj.title}
-                        </span>
-                        {obj.client && (
-                          <span className="shrink-0 rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--pd-text-secondary)]">
-                            {obj.client}
-                          </span>
-                        )}
+                          style={{ backgroundColor: typeColor }}
+                          className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-[13.5px] font-semibold text-[var(--pd-text)]">
+                            {obj.title}
+                          </div>
+                          <div className="truncate text-[12px] text-[var(--pd-text-secondary)]">
+                            {subtitle}
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className={`font-mono-num rounded-full px-2 py-0.5 text-[10px] font-semibold ${urgencyPill}`}>
-                          {urgency.trafficLabel}
-                          {urgency.hasDue &&
-                            ` ${formatDurationMs(Math.abs(urgency.remainingMs))}`}
+
+                      <div className="font-mono-num shrink-0 text-right">
+                        <span
+                          className={`text-[12px] font-semibold ${
+                            timing.isOverdue
+                              ? 'text-[var(--pd-overdue)]'
+                              : obj.status === 'Closed'
+                                ? 'text-[var(--pd-text-muted)]'
+                                : 'text-[var(--pd-text)]'
+                          }`}
+                        >
+                          {timing.primary}
                         </span>
-                        {active && (
-                          <span className="font-mono-num rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface)] px-2 py-0.5 text-[10px] text-[var(--pd-text-muted)]">
-                            Enter
-                          </span>
-                        )}
                       </div>
                     </button>
                   );
@@ -369,10 +428,10 @@ export function CommandPalette({
 
           {quickActions.length > 0 && (
             <div>
-              <div className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--pd-text-muted)]">
-                Quick Actions
+              <div className="px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--pd-text-muted)]">
+                Commands
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {quickActions.map((action, actionIdx) => {
                   const globalIdx = matchingObjects.length + actionIdx;
                   const active = activeIndex === globalIdx;
@@ -383,18 +442,18 @@ export function CommandPalette({
                       type="button"
                       onMouseEnter={() => setActiveIndex(globalIdx)}
                       onClick={action.run}
-                      className={`flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition ${
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition ${
                         active
                           ? 'bg-[var(--pd-accent-soft)] ring-1 ring-[var(--pd-accent-border)]'
-                          : 'hover:bg-[var(--pd-surface-subtle)]'
+                          : 'hover:bg-[var(--pd-surface-hover)]/70'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5 text-xs font-medium text-[var(--pd-text)]">
-                        <Icon className="h-3.5 w-3.5 text-[var(--pd-accent)]" />
+                      <span className="flex items-center gap-2.5 text-[13px] font-medium text-[var(--pd-text)]">
+                        <Icon className="h-4 w-4 shrink-0 text-[var(--pd-text-secondary)]" />
                         {action.label}
                       </span>
                       {action.shortcut && (
-                        <kbd className="font-mono-num rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--pd-text-muted)]">
+                        <kbd className="font-mono-num rounded border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--pd-text-muted)]">
                           {action.shortcut}
                         </kbd>
                       )}
@@ -406,18 +465,16 @@ export function CommandPalette({
           )}
 
           {entries.length === 0 && (
-            <div className="py-8 text-center text-xs text-[var(--pd-text-muted)]">
-              No matching objects or commands found.
+            <div className="py-8 text-center text-[13px] text-[var(--pd-text-muted)]">
+              No matching items or commands.
             </div>
           )}
         </div>
 
-        {/* Footer Hints */}
-        <div className="flex items-center justify-between border-t border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-5 py-2.5 text-[11px] text-[var(--pd-text-muted)]">
-          <span>↑↓ Navigate · ↵ Open · Esc Close</span>
-          <span className="font-semibold text-[var(--pd-accent)]">
-            PulseDesk Command
-          </span>
+        {/* Footer */}
+        <div className="flex items-center justify-between border-t border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-4 py-2 text-[11.5px] text-[var(--pd-text-muted)]">
+          <span>↑↓ Navigate · Enter Open · Esc Close</span>
+          <span>Searches open &amp; closed items</span>
         </div>
       </div>
     </div>

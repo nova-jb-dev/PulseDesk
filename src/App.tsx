@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { CommandPalette } from './components/CommandPalette';
 import { DayTimeline } from './components/DayTimeline';
 import { ItemDetailPane } from './components/ItemDetailPane';
 import { NewItemPane } from './components/NewItemPane';
 import { SettingsView } from './components/SettingsView';
+import { TodayBoardView } from './components/TodayBoardView';
 import {
   TodayListView,
   type DashboardStatusTab,
@@ -12,7 +14,6 @@ import { TopBar, type ActiveSubpage } from './components/TopBar';
 import {
   DEFAULT_TYPE_COLORS,
   OBJECT_TYPES,
-  resolveObjectColor,
   type ActionLog,
   type AppSettings,
   type CreateActionLogInput,
@@ -27,8 +28,6 @@ import {
 } from './types';
 import {
   buildDashboardHeadline,
-  formatCalmTiming,
-  formatObjectSubtitle,
   groupObjectsByHorizon,
 } from './utils/grouping';
 
@@ -81,6 +80,7 @@ export default function App() {
   const [typeFilter, setTypeFilter] = useState<string>('All');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [rightPaneMode, setRightPaneMode] = useState<RightPaneMode>('detail');
+  const [boardPaneOpen, setBoardPaneOpen] = useState(false);
   const [selectedLogs, setSelectedLogs] = useState<ActionLog[]>([]);
   const [subpage, setSubpage] = useState<ActiveSubpage>('today');
   const [isMaximized, setIsMaximized] = useState(false);
@@ -160,6 +160,7 @@ export default function App() {
       setCommandPaletteOpen(false);
       setSelectedId(objectId);
       setRightPaneMode('detail');
+      setBoardPaneOpen(true);
     });
     const unsubMaximized = window.pulsedesk.onWindowMaximizedChanged((max) => {
       setIsMaximized(max);
@@ -308,6 +309,14 @@ export default function App() {
         if (rightPaneMode === 'new') {
           e.preventDefault();
           setRightPaneMode('detail');
+          if (settings.viewMode === 'board') {
+            setBoardPaneOpen(false);
+          }
+          return;
+        }
+        if (settings.viewMode === 'board' && boardPaneOpen) {
+          e.preventDefault();
+          setBoardPaneOpen(false);
           return;
         }
       }
@@ -327,12 +336,14 @@ export default function App() {
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         setRightPaneMode('new');
+        setBoardPaneOpen(true);
         return;
       }
 
       if ((e.key === 'l' || e.key === 'L') && selectedObject) {
         e.preventDefault();
         setRightPaneMode('detail');
+        setBoardPaneOpen(true);
         focusLogBox();
         return;
       }
@@ -361,12 +372,14 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    boardPaneOpen,
     commandPaletteOpen,
     focusLogBox,
     orderedVisibleObjects,
     rightPaneMode,
     selectedId,
     selectedObject,
+    settings.viewMode,
     subpage,
   ]);
 
@@ -469,6 +482,9 @@ export default function App() {
   };
 
   const handleSetViewMode = (mode: ViewMode) => {
+    if (mode === 'board' && rightPaneMode !== 'new') {
+      setBoardPaneOpen(false);
+    }
     void handleUpdateSettings({ viewMode: mode });
   };
 
@@ -489,7 +505,11 @@ export default function App() {
     setSubpage('today');
     setSelectedId(id);
     setRightPaneMode('detail');
+    setBoardPaneOpen(true);
   };
+
+  const showRightPane =
+    settings.viewMode === 'list' || boardPaneOpen || rightPaneMode === 'new';
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--pd-canvas)] text-[var(--pd-text)]">
@@ -506,6 +526,7 @@ export default function App() {
         onNewItem={() => {
           setSubpage('today');
           setRightPaneMode('new');
+          setBoardPaneOpen(true);
         }}
         onToggleGuide={() =>
           setSubpage((cur) => (cur === 'guide' ? 'today' : 'guide'))
@@ -681,7 +702,7 @@ export default function App() {
               </select>
             </div>
 
-            {/* List View (full Stage 2 implementation) vs interim Board grid (upgraded in Stage 3) */}
+            {/* List View vs 4-Column Board View */}
             {settings.viewMode === 'list' ? (
               <TodayListView
                 objects={filteredObjects}
@@ -696,110 +717,110 @@ export default function App() {
                   setRightPaneMode('detail');
                 }}
                 onSnoozeAllOverdue={(mins) => void handleSnoozeAllOverdue(mins)}
-                onNewItem={() => setRightPaneMode('new')}
+                onNewItem={() => {
+                  setRightPaneMode('new');
+                  setBoardPaneOpen(true);
+                }}
               />
             ) : (
-              <div className="grid grid-cols-1 gap-3 pb-8 md:grid-cols-2">
-                {orderedVisibleObjects.map((obj) => {
-                  const typeColor = resolveObjectColor(
-                    obj.type,
-                    null,
-                    settings.typeColors
-                  );
-                  const timing = formatCalmTiming(obj, alertMap.get(obj.id), nowMs);
-                  const selected = rightPaneMode === 'detail' && selectedId === obj.id;
-                  return (
-                    <button
-                      key={obj.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedId(obj.id);
-                        setRightPaneMode('detail');
-                      }}
-                      className={`flex flex-col rounded-lg border p-3.5 text-left transition ${
-                        selected
-                          ? 'border-[var(--pd-accent-border)] bg-[var(--pd-accent-soft)]'
-                          : 'border-[var(--pd-border)] bg-[var(--pd-surface)] hover:border-[var(--pd-border-strong)]'
-                      }`}
-                    >
-                      <div className="font-mono-num flex items-center justify-between text-[12px]">
-                        <span
-                          className={
-                            timing.isOverdue
-                              ? 'font-semibold text-[var(--pd-overdue)]'
-                              : 'font-semibold text-[var(--pd-text)]'
-                          }
-                        >
-                          {timing.primary}
-                        </span>
-                        <span className="text-[var(--pd-text-muted)]">
-                          {timing.secondary}
-                        </span>
-                      </div>
-                      <div className="mt-2 truncate text-[14px] font-semibold text-[var(--pd-text)]">
-                        {obj.title}
-                      </div>
-                      <div className="mt-1.5 flex items-center gap-2 text-[12.5px] text-[var(--pd-text-secondary)]">
-                        <span
-                          style={{ backgroundColor: typeColor }}
-                          className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
-                        />
-                        <span className="truncate">{formatObjectSubtitle(obj)}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <TodayBoardView
+                objects={filteredObjects}
+                totalObjectCount={objects.length}
+                statusTab={statusTab}
+                alertMap={alertMap}
+                typeColors={settings.typeColors}
+                selectedId={
+                  boardPaneOpen && rightPaneMode === 'detail' ? selectedId : null
+                }
+                rightPaneOpen={showRightPane}
+                nowMs={nowMs}
+                onSelectObject={(id) => {
+                  setSelectedId(id);
+                  setRightPaneMode('detail');
+                  setBoardPaneOpen(true);
+                }}
+                onSnoozeAllOverdue={(mins) => void handleSnoozeAllOverdue(mins)}
+                onNewItem={() => {
+                  setRightPaneMode('new');
+                  setBoardPaneOpen(true);
+                }}
+              />
             )}
           </main>
 
-          {/* Right Docked Split Pane (Detail + Inline Quick-Log, or New Item form) */}
-          <aside
-            aria-label={rightPaneMode === 'new' ? 'New item' : 'Item details'}
-            className="w-[410px] shrink-0 overflow-y-auto border-l border-[var(--pd-border)] bg-[var(--pd-surface-subtle)]/55 px-6 pt-5 xl:w-[460px] dark:bg-[var(--pd-topbar)]/50"
-          >
-            {rightPaneMode === 'new' ? (
-              <NewItemPane
-                knownTypes={knownTypes}
-                knownClients={knownClients}
-                typeColors={settings.typeColors}
-                nowMs={nowMs}
-                onCancel={() => setRightPaneMode('detail')}
-                onCreate={handleCreateObject}
-              />
-            ) : selectedObject ? (
-              <ItemDetailPane
-                object={selectedObject}
-                logs={selectedLogs}
-                alert={alertMap.get(selectedObject.id)}
-                knownTypes={knownTypes}
-                knownClients={knownClients}
-                typeColors={settings.typeColors}
-                defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
-                nowMs={nowMs}
-                logInputRef={logInputRef}
-                onAddActionLog={handleAddActionLog}
-                onUpdate={handleUpdateObject}
-                onSnooze={handleSnooze}
-                onCloseObject={handleCloseObject}
-                onReopenObject={handleReopenObject}
-                onDelete={handleDeleteObject}
-              />
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center text-center">
-                <p className="text-[13.5px] font-medium text-[var(--pd-text-secondary)]">
-                  Select an item to view details and log updates
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setRightPaneMode('new')}
-                  className="mt-3 rounded-md border border-[var(--pd-border-strong)] bg-[var(--pd-surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--pd-text)] transition hover:bg-[var(--pd-surface-hover)]"
-                >
-                  New item (N)
-                </button>
-              </div>
-            )}
-          </aside>
+          {/* Right Docked Split Pane (always open in List view; slides open on demand in Board view) */}
+          {showRightPane && (
+            <aside
+              aria-label={rightPaneMode === 'new' ? 'New item' : 'Item details'}
+              className="w-[410px] shrink-0 overflow-y-auto border-l border-[var(--pd-border)] bg-[var(--pd-surface-subtle)]/55 px-6 pt-5 xl:w-[460px] dark:bg-[var(--pd-topbar)]/50"
+            >
+              {settings.viewMode === 'board' && (
+                <div className="mb-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBoardPaneOpen(false);
+                      setRightPaneMode('detail');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-[var(--pd-text-muted)] transition hover:bg-[var(--pd-surface-hover)] hover:text-[var(--pd-text)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span>Close panel</span>
+                  </button>
+                </div>
+              )}
+
+              {rightPaneMode === 'new' ? (
+                <NewItemPane
+                  knownTypes={knownTypes}
+                  knownClients={knownClients}
+                  typeColors={settings.typeColors}
+                  nowMs={nowMs}
+                  onCancel={() => {
+                    setRightPaneMode('detail');
+                    if (settings.viewMode === 'board') {
+                      setBoardPaneOpen(false);
+                    }
+                  }}
+                  onCreate={handleCreateObject}
+                />
+              ) : selectedObject ? (
+                <ItemDetailPane
+                  object={selectedObject}
+                  logs={selectedLogs}
+                  alert={alertMap.get(selectedObject.id)}
+                  knownTypes={knownTypes}
+                  knownClients={knownClients}
+                  typeColors={settings.typeColors}
+                  defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
+                  nowMs={nowMs}
+                  logInputRef={logInputRef}
+                  onAddActionLog={handleAddActionLog}
+                  onUpdate={handleUpdateObject}
+                  onSnooze={handleSnooze}
+                  onCloseObject={handleCloseObject}
+                  onReopenObject={handleReopenObject}
+                  onDelete={handleDeleteObject}
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center text-center">
+                  <p className="text-[13.5px] font-medium text-[var(--pd-text-secondary)]">
+                    Select an item to view details and log updates
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRightPaneMode('new');
+                      setBoardPaneOpen(true);
+                    }}
+                    className="mt-3 rounded-md border border-[var(--pd-border-strong)] bg-[var(--pd-surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--pd-text)] transition hover:bg-[var(--pd-surface-hover)]"
+                  >
+                    New item (N)
+                  </button>
+                </div>
+              )}
+            </aside>
+          )}
         </div>
       )}
 
@@ -808,28 +829,41 @@ export default function App() {
         objects={objects}
         alertMap={alertMap}
         typeColors={settings.typeColors}
-        defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
         nowMs={nowMs}
         resolvedTheme={resolvedTheme}
         viewMode={settings.viewMode}
+        showTimeline={settings.showTimeline}
+        timelineMinimized={settings.timelineMinimized}
         selectedObjectId={selectedId}
         overdueCount={overdueCount}
         onClose={() => setCommandPaletteOpen(false)}
         onSelectObject={handleSelectItemFromAnywhere}
-        onQuickLog={(id) => {
+        onFocusLog={(id) => {
           handleSelectItemFromAnywhere(id);
           focusLogBox();
         }}
-        onNewObject={() => {
+        onNewItem={() => {
           setSubpage('today');
           setRightPaneMode('new');
+          setBoardPaneOpen(true);
         }}
         onSnoozeAllOverdue={(minutes) => void handleSnoozeAllOverdue(minutes)}
         onToggleTheme={handleToggleTheme}
         onToggleViewMode={() =>
           handleSetViewMode(settings.viewMode === 'list' ? 'board' : 'list')
         }
+        onToggleTimelineMinimized={() =>
+          void handleUpdateSettings({
+            timelineMinimized: !settings.timelineMinimized,
+          })
+        }
+        onToggleTimelineVisible={() =>
+          void handleUpdateSettings({
+            showTimeline: !settings.showTimeline,
+          })
+        }
         onOpenSettings={() => setSubpage('settings')}
+        onOpenGuide={() => setSubpage('guide')}
       />
     </div>
   );
