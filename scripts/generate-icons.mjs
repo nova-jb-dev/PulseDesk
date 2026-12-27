@@ -7,6 +7,7 @@ const ASSETS_DIR = path.resolve(ROOT_DIR, 'assets');
 const SRC_ASSETS_DIR = path.resolve(ROOT_DIR, 'src', 'assets');
 const PUBLIC_DIR = path.resolve(ROOT_DIR, 'public');
 const SOURCE_ICON_PATH = path.join(ASSETS_DIR, 'logo-source.png');
+const SOURCE_ICO_PATH = path.join(ASSETS_DIR, 'logo-source.ico');
 
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
 fs.mkdirSync(SRC_ASSETS_DIR, { recursive: true });
@@ -311,12 +312,14 @@ const iconPng64 = encodePng(64, 64, icon64Rgba);
 const trayNormal32 = encodePng(32, 32, tray32Rgba);
 const trayAlert32 = encodePng(32, 32, trayAlert32Rgba);
 
-const icoSizes = [16, 24, 32, 48, 64, 128, 256];
-const icoEntries = icoSizes.map((size) => ({
-  size,
-  png: encodePng(size, size, resizeRgba(srcRgba, srcW, srcH, size)),
-}));
-const icoBuffer = buildIco(icoEntries);
+const icoBuffer = fs.existsSync(SOURCE_ICO_PATH)
+  ? fs.readFileSync(SOURCE_ICO_PATH)
+  : buildIco(
+      [16, 24, 32, 48, 64, 128, 256].map((size) => ({
+        size,
+        png: encodePng(size, size, resizeRgba(srcRgba, srcW, srcH, size)),
+      }))
+    );
 
 fs.writeFileSync(path.join(ASSETS_DIR, 'icon.png'), iconPng256);
 fs.writeFileSync(path.join(ASSETS_DIR, 'tray-normal.png'), trayNormal32);

@@ -568,9 +568,11 @@ export class PulseDeskDB {
 
     const rawView = map.get('viewMode');
     const viewMode: ViewMode =
-      rawView === 'grid' || rawView === 'list'
-        ? rawView
-        : DEFAULT_SETTINGS.viewMode;
+      rawView === 'list'
+        ? 'list'
+        : rawView === 'board' || rawView === 'grid'
+          ? 'board'
+          : DEFAULT_SETTINGS.viewMode;
 
     return {
       defaultWatchdogMinutes: map.has('defaultWatchdogMinutes')
@@ -613,7 +615,7 @@ export class PulseDeskDB {
           ? partial.themeMode
           : current.themeMode,
       viewMode:
-        partial.viewMode === 'grid' || partial.viewMode === 'list'
+        partial.viewMode === 'board' || partial.viewMode === 'list'
           ? partial.viewMode
           : current.viewMode,
     };

@@ -120,7 +120,7 @@ describe('PulseDeskDB', () => {
       launchAtStartup: false,
       typeColors: { Incident: '#F43F5E' },
       themeMode: 'light',
-      viewMode: 'grid',
+      viewMode: 'board',
       showTimeline: false,
       timelineMinimized: true,
     });
@@ -131,7 +131,7 @@ describe('PulseDeskDB', () => {
     expect(updated.typeColors.Incident).toBe('#F43F5E');
     expect(updated.typeColors.Ticket).toBe('#06B6D4');
     expect(updated.themeMode).toBe('light');
-    expect(updated.viewMode).toBe('grid');
+    expect(updated.viewMode).toBe('board');
     expect(updated.showTimeline).toBe(false);
     expect(updated.timelineMinimized).toBe(true);
 

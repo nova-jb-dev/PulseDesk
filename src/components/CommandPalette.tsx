@@ -160,10 +160,10 @@ export function CommandPalette({
         kind: 'action',
         id: 'toggle-view',
         label:
-          viewMode === 'grid'
-            ? 'Switch to Compact List View'
-            : 'Switch to Bento Grid View',
-        icon: viewMode === 'grid' ? List : LayoutGrid,
+          viewMode === 'board'
+            ? 'Switch to List View'
+            : 'Switch to Board View',
+        icon: viewMode === 'board' ? List : LayoutGrid,
         run: () => {
           onToggleViewMode();
           onClose();

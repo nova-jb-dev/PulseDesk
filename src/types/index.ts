@@ -18,11 +18,11 @@ export const OBJECT_STATUSES = [
 export type ObjectStatus = (typeof OBJECT_STATUSES)[number];
 
 export const ACTION_TYPES = [
-  'Worked On',
-  'Private Note',
-  'Emailed Customer',
-  'Called Customer',
-  'Chased Confirmation',
+  'Worked on',
+  'Emailed',
+  'Called',
+  'Chased',
+  'Private note',
 ] as const;
 
 export type ActionType = (typeof ACTION_TYPES)[number] | (string & {});
@@ -31,7 +31,7 @@ export type TimerPresetKey = '15m' | '30m' | '1h' | '4h' | '1d' | 'custom' | 'no
 
 export type ThemeMode = 'dark' | 'light' | 'system';
 
-export type ViewMode = 'grid' | 'list';
+export type ViewMode = 'list' | 'board';
 
 export interface Preset {
   key: TimerPresetKey;
@@ -41,11 +41,11 @@ export interface Preset {
 }
 
 export const TIMER_PRESETS: Preset[] = [
-  { key: '15m', label: '+15 minutes', shortLabel: '15m', minutes: 15 },
-  { key: '30m', label: '+30 minutes', shortLabel: '30m', minutes: 30 },
-  { key: '1h', label: '+1 hour', shortLabel: '1h', minutes: 60 },
-  { key: '4h', label: '+4 hours', shortLabel: '4h', minutes: 240 },
-  { key: '1d', label: '+1 day', shortLabel: '1d', minutes: 1440 },
+  { key: '15m', label: '15 min', shortLabel: '15 min', minutes: 15 },
+  { key: '30m', label: '30 min', shortLabel: '30 min', minutes: 30 },
+  { key: '1h', label: '1 hour', shortLabel: '1 hour', minutes: 60 },
+  { key: '4h', label: '4 hours', shortLabel: '4 hours', minutes: 240 },
+  { key: '1d', label: '1 day', shortLabel: '1 day', minutes: 1440 },
 ];
 
 export const COLOR_SWATCHES = [

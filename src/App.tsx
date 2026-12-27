@@ -1,27 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  LayoutGrid,
-  List,
-  Moon,
-  Plus,
-  Search,
-  Sun,
-} from 'lucide-react';
-import appIcon from './assets/icon.png';
-import { AlertBanner } from './components/AlertBanner';
 import { CommandPalette } from './components/CommandPalette';
 import { DayTimeline } from './components/DayTimeline';
-import { NewObjectModal } from './components/NewObjectModal';
-import { ObjectCard } from './components/ObjectCard';
-import { ObjectDrawer } from './components/ObjectDrawer';
-import { ObjectListRow } from './components/ObjectListRow';
-import { QuickLogModal } from './components/QuickLogModal';
+import { ItemDetailPane } from './components/ItemDetailPane';
+import { NewItemPane } from './components/NewItemPane';
 import { SettingsView } from './components/SettingsView';
-import { Sidebar, type FilterTab } from './components/Sidebar';
+import {
+  TodayListView,
+  type DashboardStatusTab,
+} from './components/TodayListView';
 import { TopBar, type ActiveSubpage } from './components/TopBar';
 import {
   DEFAULT_TYPE_COLORS,
   OBJECT_TYPES,
+  resolveObjectColor,
   type ActionLog,
   type AppSettings,
   type CreateActionLogInput,
@@ -34,7 +25,12 @@ import {
   type ViewMode,
   type WorkObject,
 } from './types';
-import { computeObjectUrgency } from './utils/urgency';
+import {
+  buildDashboardHeadline,
+  formatCalmTiming,
+  formatObjectSubtitle,
+  groupObjectsByHorizon,
+} from './utils/grouping';
 
 declare global {
   interface Window {
@@ -68,6 +64,8 @@ const DEFAULT_APP_SETTINGS: AppSettings = {
   timelineMinimized: false,
 };
 
+type RightPaneMode = 'detail' | 'new';
+
 export default function App() {
   const [objects, setObjects] = useState<WorkObject[]>([]);
   const [alerts, setAlerts] = useState<OverdueAlert[]>([]);
@@ -79,23 +77,20 @@ export default function App() {
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
 
-  const [activeTab, setActiveTab] = useState<FilterTab>('Open');
+  const [statusTab, setStatusTab] = useState<DashboardStatusTab>('Open');
   const [typeFilter, setTypeFilter] = useState<string>('All');
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [drawerObjectId, setDrawerObjectId] = useState<string | null>(null);
-  const [drawerLogs, setDrawerLogs] = useState<ActionLog[]>([]);
-  const [quickLogObjectId, setQuickLogObjectId] = useState<string | null>(null);
-  const [newModalOpen, setNewModalOpen] = useState(false);
+  const [rightPaneMode, setRightPaneMode] = useState<RightPaneMode>('detail');
+  const [selectedLogs, setSelectedLogs] = useState<ActionLog[]>([]);
   const [subpage, setSubpage] = useState<ActiveSubpage>('today');
   const [isMaximized, setIsMaximized] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [testNotifyStatus, setTestNotifyStatus] = useState<string | null>(null);
 
+  const logInputRef = useRef<HTMLTextAreaElement>(null);
+
   const settingsOpen = subpage === 'settings';
   const guideOpen = subpage === 'guide';
-
-  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const resolvedTheme: 'dark' | 'light' = useMemo(() => {
     if (settings.themeMode === 'system') {
@@ -144,11 +139,11 @@ export default function App() {
     applyPayload(payload);
   }, [applyPayload]);
 
-  // 1-second live countdown ticker
+  // Calm 15-second ticker (no ticking-second churn)
   useEffect(() => {
     const interval = setInterval(() => {
       setNowMs(Date.now());
-    }, 1_000);
+    }, 15_000);
     return () => clearInterval(interval);
   }, []);
 
@@ -164,7 +159,7 @@ export default function App() {
       setSubpage('today');
       setCommandPaletteOpen(false);
       setSelectedId(objectId);
-      setDrawerObjectId(objectId);
+      setRightPaneMode('detail');
     });
     const unsubMaximized = window.pulsedesk.onWindowMaximizedChanged((max) => {
       setIsMaximized(max);
@@ -180,20 +175,20 @@ export default function App() {
     };
   }, [applyPayload, refreshState]);
 
-  // Load action logs whenever drawer opens or objects update
+  // Load action logs whenever selected item or objects change
   useEffect(() => {
-    if (!drawerObjectId || !window.pulsedesk) {
-      setDrawerLogs([]);
+    if (!selectedId || !window.pulsedesk) {
+      setSelectedLogs([]);
       return;
     }
     let cancelled = false;
-    void window.pulsedesk.getActionLogs(drawerObjectId).then((logs) => {
-      if (!cancelled) setDrawerLogs(logs);
+    void window.pulsedesk.getActionLogs(selectedId).then((logs) => {
+      if (!cancelled) setSelectedLogs(logs);
     });
     return () => {
       cancelled = true;
     };
-  }, [drawerObjectId, objects]);
+  }, [selectedId, objects]);
 
   const knownTypes = useMemo(() => {
     const types = new Set<string>([
@@ -222,20 +217,20 @@ export default function App() {
     return map;
   }, [alerts]);
 
-  const overdueIdSet = useMemo(
-    () => new Set(alerts.map((a) => a.objectId)),
-    [alerts]
-  );
+  const counts = useMemo(() => {
+    return {
+      Open: objects.filter((o) => o.status !== 'Closed').length,
+      Waiting: objects.filter((o) => o.status === 'Waiting').length,
+      Snoozed: objects.filter((o) => o.status === 'Snoozed').length,
+      Closed: objects.filter((o) => o.status === 'Closed').length,
+    };
+  }, [objects]);
 
   const filteredObjects = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-
-    const matches = objects.filter((obj) => {
-      if (activeTab === 'Overdue') {
-        if (!overdueIdSet.has(obj.id)) return false;
-      } else if (activeTab === 'Open') {
+    return objects.filter((obj) => {
+      if (statusTab === 'Open') {
         if (obj.status === 'Closed') return false;
-      } else if (activeTab !== 'All' && obj.status !== activeTab) {
+      } else if (obj.status !== statusTab) {
         return false;
       }
 
@@ -243,85 +238,52 @@ export default function App() {
         return false;
       }
 
-      if (!q) return true;
-      return (
-        obj.title.toLowerCase().includes(q) ||
-        obj.client.toLowerCase().includes(q) ||
-        obj.type.toLowerCase().includes(q) ||
-        obj.description.toLowerCase().includes(q)
-      );
+      return true;
     });
+  }, [objects, statusTab, typeFilter]);
 
-    return matches.sort((a, b) => {
-      const aAlert = alertMap.get(a.id);
-      const bAlert = alertMap.get(b.id);
-      if (aAlert && !bAlert) return -1;
-      if (!aAlert && bAlert) return 1;
-      if (aAlert && bAlert) return bAlert.elapsedMs - aAlert.elapsedMs;
-
-      if (a.status === 'Closed' && b.status !== 'Closed') return 1;
-      if (a.status !== 'Closed' && b.status === 'Closed') return -1;
-
-      const aDue = a.nextActionDue ? Date.parse(a.nextActionDue) : Infinity;
-      const bDue = b.nextActionDue ? Date.parse(b.nextActionDue) : Infinity;
-      if (aDue !== bDue) return aDue - bDue;
-
-      return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
-    });
-  }, [objects, activeTab, typeFilter, searchQuery, alertMap, overdueIdSet]);
-
-  const counts = useMemo(() => {
-    return {
-      Overdue: overdueIdSet.size,
-      Open: objects.filter((o) => o.status !== 'Closed').length,
-      Active: objects.filter((o) => o.status === 'Active').length,
-      Waiting: objects.filter((o) => o.status === 'Waiting').length,
-      Snoozed: objects.filter((o) => o.status === 'Snoozed').length,
-      Closed: objects.filter((o) => o.status === 'Closed').length,
-      All: objects.length,
-    };
-  }, [objects, overdueIdSet]);
-
-  const typeCounts = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const obj of objects) {
-      if (obj.status !== 'Closed') {
-        map[obj.type] = (map[obj.type] ?? 0) + 1;
-      }
-    }
-    return map;
-  }, [objects]);
-
-  const kpiSummary = useMemo(() => {
-    let dueSoon = 0;
-    let onTrack = 0;
-    for (const obj of objects) {
-      if (obj.status === 'Closed') continue;
-      const urgency = computeObjectUrgency(
-        obj,
-        alertMap.get(obj.id),
-        settings.defaultWatchdogMinutes,
-        nowMs
+  // Flat ordered list matching visual group order (for J/K keyboard nav & auto-selection)
+  const orderedVisibleObjects = useMemo(() => {
+    if (statusTab === 'Closed') {
+      return [...filteredObjects].sort(
+        (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
       );
-      if (urgency.trafficLight === 'amber') dueSoon += 1;
-      else if (urgency.trafficLight === 'green') onTrack += 1;
     }
-    return {
-      overdue: overdueIdSet.size,
-      dueSoon,
-      onTrack,
-    };
-  }, [objects, alertMap, settings.defaultWatchdogMinutes, nowMs, overdueIdSet]);
+    return groupObjectsByHorizon(filteredObjects, alertMap, nowMs).flatMap(
+      (g) => g.items
+    );
+  }, [filteredObjects, statusTab, alertMap, nowMs]);
 
-  const drawerObject = useMemo(
-    () => objects.find((o) => o.id === drawerObjectId) ?? null,
-    [objects, drawerObjectId]
+  // Keep a valid item selected in List view when items exist and we're not creating a new item
+  useEffect(() => {
+    if (rightPaneMode === 'new') return;
+    if (selectedId && objects.some((o) => o.id === selectedId)) {
+      return;
+    }
+    if (orderedVisibleObjects.length > 0) {
+      setSelectedId(orderedVisibleObjects[0].id);
+    } else {
+      setSelectedId(null);
+    }
+  }, [objects, orderedVisibleObjects, rightPaneMode, selectedId]);
+
+  const selectedObject = useMemo(
+    () => objects.find((o) => o.id === selectedId) ?? null,
+    [objects, selectedId]
   );
 
-  const quickLogObject = useMemo(
-    () => objects.find((o) => o.id === quickLogObjectId) ?? null,
-    [objects, quickLogObjectId]
+  const headline = useMemo(
+    () => buildDashboardHeadline(objects, alertMap, nowMs),
+    [objects, alertMap, nowMs]
   );
+
+  const overdueCount = alertMap.size;
+
+  const focusLogBox = useCallback(() => {
+    setTimeout(() => {
+      logInputRef.current?.focus();
+    }, 20);
+  }, []);
 
   // Global keyboard-first shortcuts
   useEffect(() => {
@@ -338,14 +300,14 @@ export default function App() {
           setCommandPaletteOpen(false);
           return;
         }
-        if (drawerObjectId && !quickLogObjectId && !newModalOpen) {
-          e.preventDefault();
-          setDrawerObjectId(null);
-          return;
-        }
-        if ((settingsOpen || guideOpen) && !quickLogObjectId && !newModalOpen) {
+        if (subpage !== 'today') {
           e.preventDefault();
           setSubpage('today');
+          return;
+        }
+        if (rightPaneMode === 'new') {
+          e.preventDefault();
+          setRightPaneMode('detail');
           return;
         }
       }
@@ -358,57 +320,41 @@ export default function App() {
           target.tagName === 'SELECT' ||
           target.isContentEditable);
 
-      if (
-        isTyping ||
-        quickLogObjectId ||
-        newModalOpen ||
-        commandPaletteOpen ||
-        settingsOpen ||
-        guideOpen
-      ) {
+      if (isTyping || commandPaletteOpen || subpage !== 'today') {
         return;
       }
 
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
-        setNewModalOpen(true);
+        setRightPaneMode('new');
         return;
       }
 
-      if (e.key === '/') {
+      if ((e.key === 'l' || e.key === 'L') && selectedObject) {
         e.preventDefault();
-        searchInputRef.current?.focus();
-        return;
-      }
-
-      if ((e.key === 'l' || e.key === 'L') && (drawerObjectId || selectedId)) {
-        e.preventDefault();
-        setQuickLogObjectId(drawerObjectId ?? selectedId);
+        setRightPaneMode('detail');
+        focusLogBox();
         return;
       }
 
       if (e.key === 'j' || e.key === 'ArrowDown') {
-        if (filteredObjects.length === 0) return;
+        if (orderedVisibleObjects.length === 0) return;
         e.preventDefault();
-        const idx = filteredObjects.findIndex((o) => o.id === selectedId);
+        const idx = orderedVisibleObjects.findIndex((o) => o.id === selectedId);
         const nextIdx =
-          idx < 0 ? 0 : Math.min(filteredObjects.length - 1, idx + 1);
-        setSelectedId(filteredObjects[nextIdx].id);
+          idx < 0 ? 0 : Math.min(orderedVisibleObjects.length - 1, idx + 1);
+        setSelectedId(orderedVisibleObjects[nextIdx].id);
+        setRightPaneMode('detail');
         return;
       }
 
       if (e.key === 'k' || e.key === 'ArrowUp') {
-        if (filteredObjects.length === 0) return;
+        if (orderedVisibleObjects.length === 0) return;
         e.preventDefault();
-        const idx = filteredObjects.findIndex((o) => o.id === selectedId);
+        const idx = orderedVisibleObjects.findIndex((o) => o.id === selectedId);
         const prevIdx = idx <= 0 ? 0 : idx - 1;
-        setSelectedId(filteredObjects[prevIdx].id);
-        return;
-      }
-
-      if (e.key === 'Enter' && selectedId && !drawerObjectId) {
-        e.preventDefault();
-        setDrawerObjectId(selectedId);
+        setSelectedId(orderedVisibleObjects[prevIdx].id);
+        setRightPaneMode('detail');
       }
     };
 
@@ -416,19 +362,20 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     commandPaletteOpen,
-    drawerObjectId,
-    filteredObjects,
-    guideOpen,
-    newModalOpen,
-    quickLogObjectId,
+    focusLogBox,
+    orderedVisibleObjects,
+    rightPaneMode,
     selectedId,
-    settingsOpen,
+    selectedObject,
+    subpage,
   ]);
 
   const handleCreateObject = async (input: CreateObjectInput) => {
     if (!window.pulsedesk) return;
     const created = await window.pulsedesk.createObject(input);
+    setStatusTab('Open');
     setSelectedId(created.id);
+    setRightPaneMode('detail');
     await refreshState();
   };
 
@@ -438,7 +385,7 @@ export default function App() {
     await refreshState();
   };
 
-  const handleQuickLogSubmit = async (input: CreateActionLogInput) => {
+  const handleAddActionLog = async (input: CreateActionLogInput) => {
     if (!window.pulsedesk) return;
     await window.pulsedesk.addActionLog(input);
     await refreshState();
@@ -465,11 +412,18 @@ export default function App() {
     await refreshState();
   };
 
+  const handleReopenObject = async (id: string) => {
+    if (!window.pulsedesk) return;
+    await window.pulsedesk.updateObject({ id, status: 'Active' });
+    await refreshState();
+  };
+
   const handleDeleteObject = async (id: string) => {
     if (!window.pulsedesk) return;
     await window.pulsedesk.deleteObject(id);
-    if (drawerObjectId === id) setDrawerObjectId(null);
-    if (selectedId === id) setSelectedId(null);
+    if (selectedId === id) {
+      setSelectedId(null);
+    }
     await refreshState();
   };
 
@@ -518,29 +472,40 @@ export default function App() {
     void handleUpdateSettings({ viewMode: mode });
   };
 
-  const filterBarTabs: { key: FilterTab; label: string; count: number }[] = [
+  const statusTabs: { key: DashboardStatusTab; label: string; count: number }[] = [
     { key: 'Open', label: 'Open', count: counts.Open },
-    { key: 'Active', label: 'Active', count: counts.Active },
     { key: 'Waiting', label: 'Waiting', count: counts.Waiting },
     { key: 'Snoozed', label: 'Snoozed', count: counts.Snoozed },
     { key: 'Closed', label: 'Closed', count: counts.Closed },
   ];
 
+  const handleSelectItemFromAnywhere = (id: string) => {
+    const target = objects.find((o) => o.id === id);
+    if (target?.status === 'Closed' && statusTab !== 'Closed') {
+      setStatusTab('Closed');
+    } else if (target && target.status !== 'Closed' && statusTab === 'Closed') {
+      setStatusTab('Open');
+    }
+    setSubpage('today');
+    setSelectedId(id);
+    setRightPaneMode('detail');
+  };
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--pd-canvas)] text-[var(--pd-text)]">
-      {/* Stage 1 Custom Top Bar */}
+      {/* Custom Top Bar */}
       <TopBar
         subpage={subpage}
         isMaximized={isMaximized}
-        hasOverdue={kpiSummary.overdue > 0}
-        searchQuery={searchQuery}
+        hasOverdue={overdueCount > 0}
+        searchQuery=""
         hasElectronWindow={Boolean(window.pulsedesk)}
         usesNativeTitleBarOverlay={window.pulsedesk?.platform === 'win32'}
         onNavigateToday={() => setSubpage('today')}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onNewItem={() => {
           setSubpage('today');
-          setNewModalOpen(true);
+          setRightPaneMode('new');
         }}
         onToggleGuide={() =>
           setSubpage((cur) => (cur === 'guide' ? 'today' : 'guide'))
@@ -555,19 +520,16 @@ export default function App() {
         onWindowClose={() => void window.pulsedesk?.windowClose()}
       />
 
-      {/* Stage 1 Day Timeline Strip (Dashboard only, collapsible & hideable) */}
+      {/* Collapsible Day Timeline (Dashboard only) */}
       {subpage === 'today' && settings.showTimeline && (
         <DayTimeline
           objects={objects}
           alertMap={alertMap}
           defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
           nowMs={nowMs}
-          selectedId={drawerObjectId ?? selectedId}
+          selectedId={rightPaneMode === 'detail' ? selectedId : null}
           minimized={settings.timelineMinimized}
-          onSelectObject={(id) => {
-            setSelectedId(id);
-            setDrawerObjectId(id);
-          }}
+          onSelectObject={handleSelectItemFromAnywhere}
           onToggleMinimized={() =>
             void handleUpdateSettings({
               timelineMinimized: !settings.timelineMinimized,
@@ -576,175 +538,41 @@ export default function App() {
         />
       )}
 
-      {/* Scrollable Workspace Body */}
-      <div className="flex-1 overflow-y-auto p-3 sm:p-4">
-        {guideOpen ? (
-          <div className="mx-auto max-w-3xl rounded-2xl border border-[var(--pd-border)] bg-[var(--pd-surface)] p-6 shadow-[var(--pd-shadow-card)]">
-            <h1 className="font-heading text-xl font-bold text-[var(--pd-text)]">
+      {/* Main Content Area */}
+      {guideOpen ? (
+        <div className="flex-1 overflow-y-auto px-6 py-8">
+          <div className="mx-auto max-w-3xl rounded-xl border border-[var(--pd-border)] bg-[var(--pd-surface)] p-6">
+            <h1 className="font-heading text-xl font-semibold text-[var(--pd-text)]">
               User guide
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--pd-text-secondary)]">
-              The full interactive User guide (with sticky Table of Contents and live scroll-spy highlighting) will be completed in Stage 4, once all redesigned screens and settings are in place.
+            <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--pd-text-secondary)]">
+              The full interactive User guide (with sticky Table of Contents and live scroll-spy highlighting) arrives in Stage 4.
             </p>
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {[
                 { key: 'Ctrl+K', desc: 'Find an item or run a command' },
-                { key: 'N', desc: 'Create a new item' },
-                { key: 'L', desc: 'Log an update on the selected item' },
+                { key: 'N', desc: 'Open New item pane' },
+                { key: 'L', desc: 'Jump straight into What happened?' },
                 { key: 'J / K', desc: 'Move selection down or up' },
+                { key: 'Ctrl+Enter', desc: 'Submit action log or new item' },
+                { key: 'Esc', desc: 'Cancel or return to today' },
               ].map((row) => (
                 <div
                   key={row.key}
-                  className="flex items-center justify-between rounded-xl border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between rounded-lg border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] px-3.5 py-2 text-[12.5px]"
                 >
                   <span className="text-[var(--pd-text-secondary)]">{row.desc}</span>
-                  <kbd className="font-mono-num rounded-md border border-[var(--pd-border)] bg-[var(--pd-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--pd-accent)]">
+                  <kbd className="font-mono-num rounded border border-[var(--pd-border)] bg-[var(--pd-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--pd-accent)]">
                     {row.key}
                   </kbd>
                 </div>
               ))}
             </div>
           </div>
-        ) : (
-      <div className="mx-auto flex min-h-full max-w-[1440px] gap-4">
-        {/* Option B Left Sidebar Navigation Card (replaced in Stage 2) */}
-        <Sidebar
-          activeTab={activeTab}
-          typeFilter={typeFilter}
-          knownTypes={knownTypes}
-          typeColors={settings.typeColors}
-          counts={counts}
-          typeCounts={typeCounts}
-          overdueCount={kpiSummary.overdue}
-          defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
-          settingsOpen={settingsOpen}
-          onSelectTab={(tab) => {
-            setSubpage('today');
-            setActiveTab(tab);
-          }}
-          onSelectType={(type) => {
-            setSubpage('today');
-            setTypeFilter(type);
-          }}
-          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-          onOpenSettings={() =>
-            setSubpage((cur) => (cur === 'settings' ? 'today' : 'settings'))
-          }
-        />
-
-        {/* Right Main Workspace Column */}
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          {/* Compact Workspace Strip (replaced by Split Header in Stage 2) */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--pd-border)] bg-[var(--pd-surface)] px-4 py-2.5 shadow-[var(--pd-shadow-card)]">
-            {/* Live KPI Pills */}
-            <div className="flex flex-wrap items-center gap-2">
-              {counts.Open === 0 ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  All Clear · 0 Overdue
-                </span>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSubpage('today');
-                      setActiveTab('Overdue');
-                    }}
-                    className={`font-mono-num inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                      kpiSummary.overdue > 0
-                        ? 'border-amber-500/35 bg-[var(--pd-overdue-soft)] text-[var(--pd-overdue)] hover:opacity-90'
-                        : 'border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] text-[var(--pd-text-muted)]'
-                    }`}
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        kpiSummary.overdue > 0 ? 'bg-[var(--pd-overdue-dot)]' : 'bg-zinc-400'
-                      }`}
-                    />
-                    {kpiSummary.overdue} Overdue
-                  </button>
-
-                  <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                    {kpiSummary.dueSoon} Due Soon
-                  </span>
-
-                  <span className="font-mono-num hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 sm:inline-flex dark:text-emerald-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    {kpiSummary.onTrack} On Track
-                  </span>
-                </>
-              )}
-            </div>
-
-            {/* Inline Filter Search + Quick Theme Switch */}
-            <div className="flex flex-1 items-center justify-end gap-2 sm:max-w-md">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--pd-text-muted)]" />
-                <input
-                  ref={searchInputRef}
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    if (settingsOpen) setSubpage('today');
-                    setSearchQuery(e.target.value);
-                  }}
-                  placeholder="Filter title, client, type, description..."
-                  className="w-full rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] py-1.5 pl-9 pr-8 text-xs text-[var(--pd-text)] placeholder:text-[var(--pd-text-muted)] focus:border-[var(--pd-accent)] focus:outline-none"
-                />
-                <kbd className="font-mono-num pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface)] px-1.5 py-0.2 text-[10px] text-[var(--pd-text-muted)]">
-                  /
-                </kbd>
-              </div>
-
-              {/* Light / Dark Quick Switcher */}
-              <div
-                role="group"
-                aria-label="Theme switcher"
-                className="flex items-center rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] p-0.5"
-              >
-                <button
-                  type="button"
-                  onClick={() => void handleUpdateSettings({ themeMode: 'light' })}
-                  title="Light Mode"
-                  aria-label="Light Mode"
-                  className={`rounded-full p-1.5 transition ${
-                    resolvedTheme === 'light'
-                      ? 'bg-[var(--pd-surface)] text-[var(--pd-accent)] shadow-xs'
-                      : 'text-[var(--pd-text-muted)] hover:text-[var(--pd-text)]'
-                  }`}
-                >
-                  <Sun className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleUpdateSettings({ themeMode: 'dark' })}
-                  title="Dark Mode"
-                  aria-label="Dark Mode"
-                  className={`rounded-full p-1.5 transition ${
-                    resolvedTheme === 'dark'
-                      ? 'bg-[var(--pd-surface)] text-[var(--pd-accent)] shadow-xs'
-                      : 'text-[var(--pd-text-muted)] hover:text-[var(--pd-text)]'
-                  }`}
-                >
-                  <Moon className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {!window.pulsedesk && (
-            <div className="rounded-2xl border border-[var(--pd-accent-border)] bg-[var(--pd-accent-soft)] px-4 py-2.5 text-xs text-[var(--pd-text)]">
-              Running in browser preview mode without Electron IPC bridge. Launch with{' '}
-              <code className="font-mono-num rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface)] px-2 py-0.5 text-[11px]">
-                npm run dev
-              </code>{' '}
-              for SQLite persistence, tray badge, and native Windows Toast notifications.
-            </div>
-          )}
-
-          {settingsOpen ? (
+        </div>
+      ) : settingsOpen ? (
+        <div className="flex-1 overflow-y-auto px-6 py-6">
+          <div className="mx-auto max-w-5xl">
             <SettingsView
               settings={settings}
               knownTypes={knownTypes}
@@ -758,258 +586,222 @@ export default function App() {
               onTestNotification={handleTestNotification}
               onClose={() => setSubpage('today')}
             />
-          ) : (
-            <main className="flex flex-1 flex-col gap-4">
-              <AlertBanner
-                alerts={alerts}
+          </div>
+        </div>
+      ) : (
+        /* Stage 2 Split Master-Detail Workspace */
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          {/* Left Pane: Headline, Filter Bar, Grouped List (or temporary Board preview until Stage 3) */}
+          <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 pt-5">
+            {!window.pulsedesk && (
+              <div className="mb-4 rounded-lg border border-[var(--pd-accent-border)] bg-[var(--pd-accent-soft)] px-3.5 py-2 text-[12.5px] text-[var(--pd-text)]">
+                Browser preview mode — run{' '}
+                <code className="font-mono-num font-semibold">npm run dev</code>{' '}
+                for SQLite storage and Windows desktop integration.
+              </div>
+            )}
+
+            {/* Headline + List/Board Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="font-heading text-[21px] font-semibold tracking-tight text-[var(--pd-text)]">
+                {headline}
+              </h1>
+
+              <div
+                role="group"
+                aria-label="Layout view"
+                className="inline-flex items-center rounded-md border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSetViewMode('list')}
+                  className={`rounded-[5px] px-3 py-1 text-[13px] transition ${
+                    settings.viewMode === 'list'
+                      ? 'bg-[var(--pd-pill-active-bg)] font-semibold text-[var(--pd-pill-active-fg)]'
+                      : 'text-[var(--pd-text-secondary)] hover:text-[var(--pd-text)]'
+                  }`}
+                >
+                  List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetViewMode('board')}
+                  className={`rounded-[5px] px-3 py-1 text-[13px] transition ${
+                    settings.viewMode === 'board'
+                      ? 'bg-[var(--pd-pill-active-bg)] font-semibold text-[var(--pd-pill-active-fg)]'
+                      : 'text-[var(--pd-text-secondary)] hover:text-[var(--pd-text)]'
+                  }`}
+                >
+                  Board
+                </button>
+              </div>
+            </div>
+
+            {/* Filter Bar: Open / Waiting / Snoozed / Closed + All types dropdown */}
+            <div className="mt-4 mb-6 flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1">
+                {statusTabs.map((tab) => {
+                  const active = statusTab === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setStatusTab(tab.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] transition ${
+                        active
+                          ? 'bg-[var(--pd-pill-active-bg)] font-semibold text-[var(--pd-pill-active-fg)]'
+                          : 'text-[var(--pd-text-secondary)] hover:bg-[var(--pd-surface-hover)] hover:text-[var(--pd-text)]'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className={`font-mono-num text-[12px] ${
+                          active ? 'opacity-80' : 'opacity-65'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <select
+                aria-label="Filter by type"
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="ml-1 rounded-md border border-[var(--pd-border-strong)] bg-[var(--pd-surface)] px-3 py-1.5 text-[13px] text-[var(--pd-text)] focus:border-[var(--pd-accent)] focus:outline-none"
+              >
+                <option value="All">All types</option>
+                {knownTypes.map((typeName) => (
+                  <option key={typeName} value={typeName}>
+                    {typeName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* List View (full Stage 2 implementation) vs interim Board grid (upgraded in Stage 3) */}
+            {settings.viewMode === 'list' ? (
+              <TodayListView
+                objects={filteredObjects}
+                totalObjectCount={objects.length}
+                statusTab={statusTab}
+                alertMap={alertMap}
+                typeColors={settings.typeColors}
+                selectedId={rightPaneMode === 'detail' ? selectedId : null}
                 nowMs={nowMs}
                 onSelectObject={(id) => {
                   setSelectedId(id);
-                  setDrawerObjectId(id);
+                  setRightPaneMode('detail');
                 }}
-                onQuickLog={(id) => setQuickLogObjectId(id)}
-                onSnooze={(id, minutes) => void handleSnooze(id, minutes)}
-                onCloseObject={(id) => void handleCloseObject(id)}
+                onSnoozeAllOverdue={(mins) => void handleSnoozeAllOverdue(mins)}
+                onNewItem={() => setRightPaneMode('new')}
               />
-
-              {/* Filter Bar: Segmented Status Pills + Type Filter Chips + Grid/List Switch */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface)] p-1 shadow-[var(--pd-shadow-card)]">
-                    {filterBarTabs.map((tab) => {
-                      const active = activeTab === tab.key;
-                      return (
-                        <button
-                          key={tab.key}
-                          type="button"
-                          onClick={() => setActiveTab(tab.key)}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                            active
-                              ? 'bg-[var(--pd-accent)] text-[var(--pd-accent-fg)]'
-                              : 'text-[var(--pd-text-secondary)] hover:text-[var(--pd-text)]'
-                          }`}
-                        >
-                          <span>{tab.label}</span>
-                          <span className="font-mono-num text-[11px] opacity-85">
-                            {tab.count}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Type Filter Chips */}
-                  <div className="hidden flex-wrap items-center gap-1.5 md:flex">
+            ) : (
+              <div className="grid grid-cols-1 gap-3 pb-8 md:grid-cols-2">
+                {orderedVisibleObjects.map((obj) => {
+                  const typeColor = resolveObjectColor(
+                    obj.type,
+                    null,
+                    settings.typeColors
+                  );
+                  const timing = formatCalmTiming(obj, alertMap.get(obj.id), nowMs);
+                  const selected = rightPaneMode === 'detail' && selectedId === obj.id;
+                  return (
                     <button
+                      key={obj.id}
                       type="button"
-                      onClick={() => setTypeFilter('All')}
-                      className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                        typeFilter === 'All'
-                          ? 'border-[var(--pd-text)] bg-[var(--pd-text)] text-[var(--pd-surface)]'
-                          : 'border-[var(--pd-border)] bg-[var(--pd-surface)] text-[var(--pd-text-secondary)] hover:text-[var(--pd-text)]'
+                      onClick={() => {
+                        setSelectedId(obj.id);
+                        setRightPaneMode('detail');
+                      }}
+                      className={`flex flex-col rounded-lg border p-3.5 text-left transition ${
+                        selected
+                          ? 'border-[var(--pd-accent-border)] bg-[var(--pd-accent-soft)]'
+                          : 'border-[var(--pd-border)] bg-[var(--pd-surface)] hover:border-[var(--pd-border-strong)]'
                       }`}
                     >
-                      All
-                    </button>
-                    {knownTypes.map((typeName) => {
-                      const active = typeFilter === typeName;
-                      return (
-                        <button
-                          key={typeName}
-                          type="button"
-                          onClick={() =>
-                            setTypeFilter(active ? 'All' : typeName)
+                      <div className="font-mono-num flex items-center justify-between text-[12px]">
+                        <span
+                          className={
+                            timing.isOverdue
+                              ? 'font-semibold text-[var(--pd-overdue)]'
+                              : 'font-semibold text-[var(--pd-text)]'
                           }
-                          className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                            active
-                              ? 'border-[var(--pd-accent)] bg-[var(--pd-accent-soft)] font-semibold text-[var(--pd-accent)]'
-                              : 'border-[var(--pd-border)] bg-[var(--pd-surface)] text-[var(--pd-text-secondary)] hover:border-[var(--pd-border-strong)] hover:text-[var(--pd-text)]'
-                          }`}
                         >
-                          {typeName}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Grid / List View Switcher */}
-                <div
-                  role="group"
-                  aria-label="Layout view mode"
-                  className="inline-flex items-center rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface)] p-1 shadow-[var(--pd-shadow-card)]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSetViewMode('grid')}
-                    title="Bento Grid View"
-                    aria-label="Bento Grid View"
-                    className={`rounded-full p-1.5 transition ${
-                      settings.viewMode === 'grid'
-                        ? 'bg-[var(--pd-accent)] text-[var(--pd-accent-fg)]'
-                        : 'text-[var(--pd-text-muted)] hover:text-[var(--pd-text)]'
-                    }`}
-                  >
-                    <LayoutGrid className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSetViewMode('list')}
-                    title="Compact List View"
-                    aria-label="Compact List View"
-                    className={`rounded-full p-1.5 transition ${
-                      settings.viewMode === 'list'
-                        ? 'bg-[var(--pd-accent)] text-[var(--pd-accent-fg)]'
-                        : 'text-[var(--pd-text-muted)] hover:text-[var(--pd-text)]'
-                    }`}
-                  >
-                    <List className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Work Object Grid, Compact List, or Empty Onboarding State */}
-              {filteredObjects.length === 0 ? (
-                <div className="flex flex-1 flex-col items-center justify-center rounded-3xl border border-dashed border-[var(--pd-border-strong)] bg-[var(--pd-surface)] px-6 py-14 text-center shadow-[var(--pd-shadow-card)]">
-                  <img
-                    src={appIcon}
-                    alt="PulseDesk"
-                    className="h-16 w-16 object-contain"
-                  />
-
-                  <h2 className="font-heading mt-4 text-lg font-bold text-[var(--pd-text)]">
-                    {objects.length === 0
-                      ? 'No work objects tracked yet'
-                      : 'No objects match your current filter'}
-                  </h2>
-                  <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[var(--pd-text-secondary)]">
-                    {objects.length === 0
-                      ? 'Create a Ticket, Project, Sales Lead, Job, Internal Task, or custom object to start logging timestamped follow-ups and live watchdog timers.'
-                      : 'Try clearing the search query or switching status and type filters.'}
-                  </p>
-
-                  {objects.length === 0 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setNewModalOpen(true)}
-                        className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--pd-accent)] px-5 py-2.5 text-xs font-semibold text-[var(--pd-accent-fg)] transition hover:bg-[var(--pd-accent-hover)]"
-                      >
-                        <Plus className="h-4 w-4" />
-                        Create First Work Object (N)
-                      </button>
-
-                      {/* 4-Card Keyboard-First Quick Guide */}
-                      <div className="mt-8 grid w-full max-w-2xl grid-cols-2 gap-2.5 sm:grid-cols-4">
-                        {[
-                          { keys: 'N', label: 'New Object' },
-                          { keys: 'L', label: 'Quick Action Log' },
-                          { keys: 'J / K · Enter', label: 'Navigate & Inspect' },
-                          { keys: 'Ctrl+K', label: 'Command Jump' },
-                        ].map((item) => (
-                          <div
-                            key={item.keys}
-                            className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-[var(--pd-border)] bg-[var(--pd-surface-subtle)] p-3"
-                          >
-                            <kbd className="font-mono-num rounded-full border border-[var(--pd-border)] bg-[var(--pd-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--pd-accent)]">
-                              {item.keys}
-                            </kbd>
-                            <span className="text-[11px] font-medium text-[var(--pd-text-secondary)]">
-                              {item.label}
-                            </span>
-                          </div>
-                        ))}
+                          {timing.primary}
+                        </span>
+                        <span className="text-[var(--pd-text-muted)]">
+                          {timing.secondary}
+                        </span>
                       </div>
-                    </>
-                  )}
-                </div>
-              ) : settings.viewMode === 'list' ? (
-                <div className="flex flex-col gap-2.5">
-                  {filteredObjects.map((obj) => (
-                    <ObjectListRow
-                      key={obj.id}
-                      object={obj}
-                      alert={alertMap.get(obj.id)}
-                      typeColors={settings.typeColors}
-                      defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
-                      isSelected={selectedId === obj.id}
-                      nowMs={nowMs}
-                      onSelect={(id) => {
-                        setSelectedId(id);
-                        setDrawerObjectId(id);
-                      }}
-                      onQuickLog={(id) => {
-                        setSelectedId(id);
-                        setQuickLogObjectId(id);
-                      }}
-                      onSnooze={(id, minutes) => void handleSnooze(id, minutes)}
-                      onCloseObject={(id) => void handleCloseObject(id)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-                  {filteredObjects.map((obj) => (
-                    <ObjectCard
-                      key={obj.id}
-                      object={obj}
-                      alert={alertMap.get(obj.id)}
-                      typeColors={settings.typeColors}
-                      defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
-                      isSelected={selectedId === obj.id}
-                      nowMs={nowMs}
-                      onSelect={(id) => {
-                        setSelectedId(id);
-                        setDrawerObjectId(id);
-                      }}
-                      onQuickLog={(id) => {
-                        setSelectedId(id);
-                        setQuickLogObjectId(id);
-                      }}
-                      onSnooze={(id, minutes) => void handleSnooze(id, minutes)}
-                      onCloseObject={(id) => void handleCloseObject(id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </main>
-          )}
+                      <div className="mt-2 truncate text-[14px] font-semibold text-[var(--pd-text)]">
+                        {obj.title}
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-2 text-[12.5px] text-[var(--pd-text-secondary)]">
+                        <span
+                          style={{ backgroundColor: typeColor }}
+                          className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
+                        />
+                        <span className="truncate">{formatObjectSubtitle(obj)}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </main>
+
+          {/* Right Docked Split Pane (Detail + Inline Quick-Log, or New Item form) */}
+          <aside
+            aria-label={rightPaneMode === 'new' ? 'New item' : 'Item details'}
+            className="w-[410px] shrink-0 overflow-y-auto border-l border-[var(--pd-border)] bg-[var(--pd-surface-subtle)]/55 px-6 pt-5 xl:w-[460px] dark:bg-[var(--pd-topbar)]/50"
+          >
+            {rightPaneMode === 'new' ? (
+              <NewItemPane
+                knownTypes={knownTypes}
+                knownClients={knownClients}
+                typeColors={settings.typeColors}
+                nowMs={nowMs}
+                onCancel={() => setRightPaneMode('detail')}
+                onCreate={handleCreateObject}
+              />
+            ) : selectedObject ? (
+              <ItemDetailPane
+                object={selectedObject}
+                logs={selectedLogs}
+                alert={alertMap.get(selectedObject.id)}
+                knownTypes={knownTypes}
+                knownClients={knownClients}
+                typeColors={settings.typeColors}
+                defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
+                nowMs={nowMs}
+                logInputRef={logInputRef}
+                onAddActionLog={handleAddActionLog}
+                onUpdate={handleUpdateObject}
+                onSnooze={handleSnooze}
+                onCloseObject={handleCloseObject}
+                onReopenObject={handleReopenObject}
+                onDelete={handleDeleteObject}
+              />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center text-center">
+                <p className="text-[13.5px] font-medium text-[var(--pd-text-secondary)]">
+                  Select an item to view details and log updates
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setRightPaneMode('new')}
+                  className="mt-3 rounded-md border border-[var(--pd-border-strong)] bg-[var(--pd-surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--pd-text)] transition hover:bg-[var(--pd-surface-hover)]"
+                >
+                  New item (N)
+                </button>
+              </div>
+            )}
+          </aside>
         </div>
-      </div>
-        )}
-      </div>
-
-      <ObjectDrawer
-        object={drawerObject}
-        logs={drawerLogs}
-        alert={drawerObject ? alertMap.get(drawerObject.id) : undefined}
-        knownTypes={knownTypes}
-        knownClients={knownClients}
-        typeColors={settings.typeColors}
-        nowMs={nowMs}
-        defaultWatchdogMinutes={settings.defaultWatchdogMinutes}
-        onClose={() => setDrawerObjectId(null)}
-        onQuickLog={(id) => setQuickLogObjectId(id)}
-        onUpdate={handleUpdateObject}
-        onSnooze={handleSnooze}
-        onCloseObject={handleCloseObject}
-        onDelete={handleDeleteObject}
-      />
-
-      <QuickLogModal
-        object={quickLogObject}
-        onClose={() => setQuickLogObjectId(null)}
-        onSubmit={handleQuickLogSubmit}
-      />
-
-      <NewObjectModal
-        open={newModalOpen}
-        knownTypes={knownTypes}
-        knownClients={knownClients}
-        typeColors={settings.typeColors}
-        onClose={() => setNewModalOpen(false)}
-        onCreate={handleCreateObject}
-      />
+      )}
 
       <CommandPalette
         open={commandPaletteOpen}
@@ -1021,25 +813,21 @@ export default function App() {
         resolvedTheme={resolvedTheme}
         viewMode={settings.viewMode}
         selectedObjectId={selectedId}
-        overdueCount={kpiSummary.overdue}
+        overdueCount={overdueCount}
         onClose={() => setCommandPaletteOpen(false)}
-        onSelectObject={(id) => {
-          setSubpage('today');
-          setSelectedId(id);
-          setDrawerObjectId(id);
-        }}
+        onSelectObject={handleSelectItemFromAnywhere}
         onQuickLog={(id) => {
-          setSelectedId(id);
-          setQuickLogObjectId(id);
+          handleSelectItemFromAnywhere(id);
+          focusLogBox();
         }}
         onNewObject={() => {
           setSubpage('today');
-          setNewModalOpen(true);
+          setRightPaneMode('new');
         }}
         onSnoozeAllOverdue={(minutes) => void handleSnoozeAllOverdue(minutes)}
         onToggleTheme={handleToggleTheme}
         onToggleViewMode={() =>
-          handleSetViewMode(settings.viewMode === 'grid' ? 'list' : 'grid')
+          handleSetViewMode(settings.viewMode === 'list' ? 'board' : 'list')
         }
         onOpenSettings={() => setSubpage('settings')}
       />
